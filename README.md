@@ -11,13 +11,17 @@ crust) to have something to train on.
 
 ```
 pip install -r python/requirements.txt --break-system-packages
-python python/make_stand_in_photos.py --out photos
+python python/make_stand_in_photos.py --out photos      # photos/{train,test}/{good,bad}
+python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt
 ```
 
-`python/features.py` turns a photo into 23 numbers (colour, roughness, edges, dark and washed-out pixels) for the classifier.
+- `python/features.py` turns a photo into 23 numbers (colour, roughness, edges, dark and washed-out pixels).
+- `python/train.py` trains a random forest (60 trees) on those numbers and saves it as plain text so the Pi can read it without Python.
+  It prints a table of what each `goodConfidence` (how sure the model must be before planting) would cost on the test photos.
+- `cpp/tests/golden_model.txt` is a few test photos with their features and p_good, for checking the C++ version later.
 
 ## Ideas (not decided yet)
-- classifier: random forest on the 23 features, or an SVM, or a tiny CNN (probably too slow on the Pi 4 without a GPU)
+- ~~classifier: random forest, SVM or a tiny CNN~~ -> random forest, 60 trees (fast, and easy to run in C++ from a text file)
 - drive with encoders? the truck has none, so time x speed and a gyro for direction
 - ultrasonic sensor to stop at the end of a row?
 - maybe let the Pi drive the motors directly instead of an ESP32 (but then timing is not reliable)

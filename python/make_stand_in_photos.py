@@ -14,6 +14,8 @@ from standin.field import generate_field
 from standin.labels import Label, Pose
 
 HERE = Path(__file__).resolve().parent
+CONDITIONS = [{}, {"glare": False, "shadow": False}, {"glare": True, "glare_prob": 1.0},
+              {"shadow": True, "force_shadow_visible": True}]
 
 def make_photos(cfg, field_seed, per_class, rng):
     field = generate_field(cfg, seed=field_seed)
@@ -31,7 +33,10 @@ def make_photos(cfg, field_seed, per_class, rng):
             x, y = (c + 0.5) * field.resolution_m, (r + 0.5) * field.resolution_m
             theta = rng.uniform(-math.pi, math.pi)
             pose = Pose(x - cam_x * math.cos(theta), y - cam_x * math.sin(theta), theta)
-            image, info = cam.render(pose, 0.0, rng.uniform(0.0, 0.3), {})
+            ov = dict(CONDITIONS[rng.integers(len(CONDITIONS))])
+            if ov.pop("force_shadow_visible", False):
+                ov["sun_azimuth_deg"] = math.degrees(theta + math.pi + rng.uniform(-1.0, 1.0))
+            image, info = cam.render(pose, 0.0, rng.uniform(0.0, 0.3), ov)
             hazard_share = (info["labels"][lo:lo + CROP_PX, lo:lo + CROP_PX] != Label.VIABLE).mean()
             if kind == "good" and hazard_share > 0.0:
                 continue
@@ -48,7 +53,7 @@ def main():
     ap.add_argument("--out", default="photos")
     ap.add_argument("--train-fields", type=int, default=16)
     ap.add_argument("--test-fields", type=int, default=6)
-    ap.add_argument("--per-class", type=int, default=30, help="photos per class per field")
+    ap.add_argument("--per-class", type=int, default=40, help="photos per class per field")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(HERE / "standin" / "stand_in.yaml"))
     for split, seeds in (("train", range(100, 100 + args.train_fields)), ("test", range(500, 500 + args.test_fields))):
