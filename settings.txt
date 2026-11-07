@@ -1,0 +1,12 @@
+cols 7
+rows 4
+firstSpot_x_m 0.06
+firstSpot_y_m 0.06
+spacing_m 0.06
+rowSpacing_m 0.06
+fieldW_m 0.5
+fieldH_m 0.3
+hopper 20
+
+model models/forest.txt
+goodConfidence 0.5

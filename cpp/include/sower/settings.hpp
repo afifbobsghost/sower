@@ -1,0 +1,17 @@
+#pragma once
+#include <string>
+
+struct Settings {
+    int cols = 7;
+    int rows = 4;
+    double firstSpot_x_m = 0.06, firstSpot_y_m = 0.06;
+    double spacing_m = 0.06;
+    double rowSpacing_m = 0.06;
+    double fieldW_m = 0.5, fieldH_m = 0.3;
+    int hopper = 20;
+
+    std::string model = "models/forest.txt";
+    double goodConfidence = 0.5;
+};
+
+Settings load_settings(const std::string& path);

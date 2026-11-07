@@ -1,28 +1,27 @@
 # S.O.W.E.R. reforestation truck (MTE301)
 
 A truck that drives a grid of planting spots, looks at the ground at each spot, decides good or bad to plant and drops a seed on the
-good ones.
+good ones, and builds a map of the area: where it could plant and where it could not.
 
 Plan: a camera on a Raspberry Pi looks at the ground under the seed gate, a classifier says good or bad, an ESP32 drives the truck.
 
-## Right now
-There are no real photos of the arena yet, so `python/make_stand_in_photos.py` draws made-up ground (soil, rocks, debris, burnt
-crust) to have something to train on.
+## Folders
+| | |
+|---|---|
+| `settings.txt` | the numbers the Pi program reads (route, model, threshold) |
+| `python/` | `make_stand_in_photos.py` (made-up ground until real photos exist), `features.py`, `train.py` (photos to `models/forest.txt`) |
+| `cpp/` | the Pi program: `classifier` (reads the forest), `spot_map` (the map), `mission` (the decision loop); tests |
 
+## Build and test
 ```
+sudo apt install build-essential cmake libopencv-dev python3-pip
 pip install -r python/requirements.txt --break-system-packages
 python python/make_stand_in_photos.py --out photos      # photos/{train,test}/{good,bad}
 python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt
+cd cpp && mkdir -p build && cd build && cmake .. && make -j4 && ctest --output-on-failure && cd ../..
 ```
+Run the tests from this folder (they look for `models/` and `photos/` here).
 
-- `python/features.py` turns a photo into 23 numbers (colour, roughness, edges, dark and washed-out pixels).
-- `python/train.py` trains a random forest (60 trees) on those numbers and saves it as plain text so the Pi can read it without Python.
-  It prints a table of what each `goodConfidence` (how sure the model must be before planting) would cost on the test photos.
-- `cpp/tests/golden_model.txt` is a few test photos with their features and p_good, for checking the C++ version later.
-
-## Ideas (not decided yet)
-- ~~classifier: random forest, SVM or a tiny CNN~~ -> random forest, 60 trees (fast, and easy to run in C++ from a text file)
-- drive with encoders? the truck has none, so time x speed and a gyro for direction
-- ultrasonic sensor to stop at the end of a row?
-- maybe let the Pi drive the motors directly instead of an ESP32 (but then timing is not reliable)
-- planting pattern: rows back and forth, or a spiral
+- `python/features.py` and `cpp/src/classifier.cpp` compute the same 23 numbers; `test_classifier` checks the C++ answer matches Python on
+  the photos in `cpp/tests/golden_model.txt`.
+- `train.py` prints a table of what each `goodConfidence` would cost on the test photos.

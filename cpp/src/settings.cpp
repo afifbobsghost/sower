@@ -1,0 +1,73 @@
+#include "sower/settings.hpp"
+#include <fstream>
+#include <stdexcept>
+
+using namespace std;
+
+static string trim(const string& text) {
+    size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == string::npos) {
+        return "";
+    }
+    size_t last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+Settings load_settings(const string& path) {
+    ifstream file(path);
+    if (!file) {
+        throw runtime_error("Cannot open settings file " + path);
+    }
+
+    Settings s;
+    string line;
+
+    while (getline(file, line)) {
+        int hashtag = line.find("#");
+        if (hashtag >= 0) {
+            line = line.substr(0, hashtag);
+        }
+
+        line = trim(line);
+        size_t spacePos = line.find_first_of(" \t");
+
+        if (spacePos == string::npos) {
+            continue;
+        }
+
+        string name = line.substr(0, spacePos);
+        string value = trim(line.substr(spacePos + 1));
+
+        if (name == "cols") {
+            s.cols = stoi(value);
+        } else if (name == "rows") {
+            s.rows = stoi(value);
+        } else if (name == "firstSpot_x_m") {
+            s.firstSpot_x_m = stod(value);
+        } else if (name == "firstSpot_y_m") {
+            s.firstSpot_y_m = stod(value);
+        } else if (name == "spacing_m") {
+            s.spacing_m = stod(value);
+        } else if (name == "rowSpacing_m") {
+            s.rowSpacing_m = stod(value);
+        } else if (name == "fieldW_m") {
+            s.fieldW_m = stod(value);
+        } else if (name == "fieldH_m") {
+            s.fieldH_m = stod(value);
+        } else if (name == "hopper") {
+            s.hopper = stoi(value);
+        }
+
+        else if (name == "model") {
+            s.model = value;
+        } else if (name == "goodConfidence") {
+            s.goodConfidence = stod(value);
+        }
+
+        else {
+            throw runtime_error("unknown setting '" + name + "' in " + path);
+        }
+    }
+
+    return s;
+}

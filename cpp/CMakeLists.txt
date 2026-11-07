@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.18)
+project(sower CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra)
+
+find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
+if(OpenCV_FOUND)
+  set(OPENCV_LIBS ${OpenCV_LIBS})
+  set(OPENCV_INCLUDES ${OpenCV_INCLUDE_DIRS})
+else()
+  find_path(OPENCV_INCLUDE_DIR opencv2/core.hpp PATH_SUFFIXES opencv4 REQUIRED)
+  foreach(m core imgproc imgcodecs)
+    find_library(OPENCV_LIB_${m} opencv_${m} REQUIRED)
+    list(APPEND OPENCV_LIBS ${OPENCV_LIB_${m}})
+  endforeach()
+  set(OPENCV_INCLUDES ${OPENCV_INCLUDE_DIR})
+endif()
+
+add_library(sower_core
+  src/settings.cpp
+  src/classifier.cpp
+  src/spot_map.cpp
+  src/mission.cpp
+)
+target_include_directories(sower_core PUBLIC include ${OPENCV_INCLUDES})
+target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
+
+enable_testing()
+foreach(t test_classifier test_spot_map)
+  add_executable(${t} tests/${t}.cpp)
+  target_link_libraries(${t} sower_core)
+  add_test(NAME ${t} COMMAND ${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..)
+endforeach()
