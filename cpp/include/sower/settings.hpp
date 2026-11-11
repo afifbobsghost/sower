@@ -11,7 +11,14 @@ struct Settings {
     int hopper = 20;
 
     std::string model = "models/forest.txt";
-    double goodConfidence = 0.5;
+    double goodConfidence = 0.7;
+
+    std::string photos = "photos/test";
+    double cell_m = 0.005;
+    double lookHalf_m = 0.0255;
+    int numObjects = 8;
+    double minObjSize_m = 0.03, maxObjSize_m = 0.06;
+    double occupancyTol_m = 0.03;
 };
 
 Settings load_settings(const std::string& path);

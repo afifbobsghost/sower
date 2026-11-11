@@ -9,4 +9,12 @@ fieldH_m 0.3
 hopper 20
 
 model models/forest.txt
-goodConfidence 0.5
+goodConfidence 0.7
+
+photos photos/test
+cell_m 0.005
+lookHalf_m 0.0255
+numObjects 8
+minObjSize_m 0.03
+maxObjSize_m 0.06
+occupancyTol_m 0.03

@@ -64,6 +64,22 @@ Settings load_settings(const string& path) {
             s.goodConfidence = stod(value);
         }
 
+        else if (name == "photos") {
+            s.photos = value;
+        } else if (name == "cell_m") {
+            s.cell_m = stod(value);
+        } else if (name == "lookHalf_m") {
+            s.lookHalf_m = stod(value);
+        } else if (name == "numObjects") {
+            s.numObjects = stoi(value);
+        } else if (name == "minObjSize_m") {
+            s.minObjSize_m = stod(value);
+        } else if (name == "maxObjSize_m") {
+            s.maxObjSize_m = stod(value);
+        } else if (name == "occupancyTol_m") {
+            s.occupancyTol_m = stod(value);
+        }
+
         else {
             throw runtime_error("unknown setting '" + name + "' in " + path);
         }

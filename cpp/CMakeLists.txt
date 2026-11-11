@@ -25,12 +25,16 @@ add_library(sower_core
   src/classifier.cpp
   src/spot_map.cpp
   src/mission.cpp
+  src/field_sim.cpp
 )
 target_include_directories(sower_core PUBLIC include ${OPENCV_INCLUDES})
 target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
 
+add_executable(run_sim apps/run_sim.cpp)
+target_link_libraries(run_sim sower_core)
+
 enable_testing()
-foreach(t test_classifier test_spot_map)
+foreach(t test_classifier test_spot_map test_sim)
   add_executable(${t} tests/${t}.cpp)
   target_link_libraries(${t} sower_core)
   add_test(NAME ${t} COMMAND ${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..)
