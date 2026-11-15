@@ -20,9 +20,11 @@ int main() {
     SpotMap::spot_of_visit(6, 7, row, col);
     check(row == 0 && col == 6, "visit 6 ends row 0");
     SpotMap::spot_of_visit(7, 7, row, col);
-    check(row == 1 && col == 0, "visit 7 starts row 1");
-    SpotMap::spot_of_visit(27, 7, row, col);
-    check(row == 3 && col == 6, "visit 27 is the last spot");
+    check(row == 1 && col == 6, "row 1 starts at the right (the truck reverses)");
+    SpotMap::spot_of_visit(13, 7, row, col);
+    check(row == 1 && col == 0, "row 1 ends at the left");
+    SpotMap::spot_of_visit(14, 7, row, col);
+    check(row == 2 && col == 0, "row 2 starts at the left");
 
     SpotMap map(4, 7);
     check(map.count(UNSEEN) == 28, "a new map is all unseen");

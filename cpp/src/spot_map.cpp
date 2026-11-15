@@ -51,5 +51,10 @@ void SpotMap::print() const {
 
 void SpotMap::spot_of_visit(int visit, int cols, int& row, int& col) {
     row = visit / cols;
-    col = visit % cols;
+    int along = visit % cols;
+    if (row % 2 == 0) {
+        col = along;
+    } else {
+        col = cols - 1 - along;
+    }
 }
