@@ -21,8 +21,8 @@ The truck always points the same way: row 0 forward, row 1 in reverse, an S-curv
 | `settings.txt` | the numbers the Pi program reads (route, model, threshold) |
 | `firmware/sower_truck/sower_truck.ino` | the truck program (read its header: pins, protocol) |
 | `firmware/tests/` | the `.ino` compiled on a PC against a pretend truck |
-| `python/` | `make_stand_in_photos.py` (made-up ground until real photos exist), `features.py`, `train.py` (photos to `models/forest.txt`) |
-| `cpp/` | the Pi program: `classifier` (reads the forest), `spot_map` (the map), `mission` (the decision loop), `field_sim` (simulator); app `run_sim`; tests |
+| `python/` | `train.py` (photos to `models/forest.txt`), `features.py`, `capture_photos.py`, stand-in photo generator |
+| `cpp/` | the Pi program: `classifier`, `spot_map`, `mission`, `field_sim` (simulator), `camera`, `serial_port`, `truck_robot`; apps `run_sim`, `run_truck`; tests |
 
 ## Build and test
 ```
@@ -38,6 +38,16 @@ Run everything from this folder (the tests look for `settings.txt`, `models/` an
 
 The simulator moves the truck perfectly, because it exists only to test whether the model can tell good ground from bad. It is built
 the way the MTE301 lab simulator is built and cites it.
+
+## On the truck
+1. **Flash** `sower_truck.ino` (board XIAO_ESP32C3, USB CDC On Boot enabled). Wheels OFF the ground for every first test.
+2. **Serial Monitor** (115200, Newline): `HELLO`, `GYRO`, `STEER 15` / `STEER 0`. Set `STEER_CENTER_US` so `STEER 0` is straight; flip
+   `STEER_SIGN` / `GYRO_Z_SIGN` if a direction is wrong (turn the truck left by hand: heading must rise).
+3. **Calibrate speed** on the floor: `GO 1000`, measure the real distance, `V_RUN_new = V_RUN_old * real / virtual`; do the same with `GO -1000`.
+4. **Photos:** mount the camera over the gate, `python python/capture_photos.py --camera 0 --out photos/train` (good = 1, bad = 2-5);
+   collect about 20% separately into `photos/test`. `python python/train.py` prints the threshold table: pick `goodConfidence`.
+5. **Pi program:** `cpp/build/run_truck --settings settings.txt` (add `--camera some.jpg` to test the decision without a camera).
+   Switch the radio to AUTO. Flip it back to MANUAL at any time to take over.
 
 - `python/features.py` and `cpp/src/classifier.cpp` compute the same 23 numbers; `test_classifier` checks the C++ answer matches Python on
   the photos in `cpp/tests/golden_model.txt`.

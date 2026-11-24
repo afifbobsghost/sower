@@ -19,6 +19,7 @@ else()
   endforeach()
   set(OPENCV_INCLUDES ${OPENCV_INCLUDE_DIR})
 endif()
+find_library(OPENCV_VIDEOIO_LIB opencv_videoio)
 
 add_library(sower_core
   src/settings.cpp
@@ -26,6 +27,9 @@ add_library(sower_core
   src/spot_map.cpp
   src/mission.cpp
   src/field_sim.cpp
+  src/camera.cpp
+  src/serial_port.cpp
+  src/truck_robot.cpp
 )
 target_include_directories(sower_core PUBLIC include ${OPENCV_INCLUDES})
 target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
@@ -33,9 +37,17 @@ target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
 add_executable(run_sim apps/run_sim.cpp)
 target_link_libraries(run_sim sower_core)
 
+if(OPENCV_VIDEOIO_LIB)
+  target_compile_definitions(sower_core PUBLIC SOWER_HAS_VIDEOIO)
+  target_link_libraries(sower_core PUBLIC ${OPENCV_VIDEOIO_LIB})
+endif()
+
+add_executable(run_truck apps/run_truck.cpp)
+target_link_libraries(run_truck sower_core)
+
 enable_testing()
-foreach(t test_classifier test_spot_map test_sim)
+foreach(t test_classifier test_spot_map test_sim test_serial)
   add_executable(${t} tests/${t}.cpp)
-  target_link_libraries(${t} sower_core)
+  target_link_libraries(${t} sower_core util pthread)
   add_test(NAME ${t} COMMAND ${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..)
 endforeach()

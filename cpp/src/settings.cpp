@@ -64,6 +64,12 @@ Settings load_settings(const string& path) {
             s.goodConfidence = stod(value);
         }
 
+        else if (name == "serialPort") {
+            s.serialPort = value;
+        } else if (name == "camera") {
+            s.camera = value;
+        }
+
         else if (name == "photos") {
             s.photos = value;
         } else if (name == "cell_m") {

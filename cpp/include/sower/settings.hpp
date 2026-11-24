@@ -13,6 +13,9 @@ struct Settings {
     std::string model = "models/forest.txt";
     double goodConfidence = 0.7;
 
+    std::string serialPort = "/dev/ttyACM0";
+    std::string camera = "0";
+
     std::string photos = "photos/test";
     double cell_m = 0.005;
     double lookHalf_m = 0.0255;

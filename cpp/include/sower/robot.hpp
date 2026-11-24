@@ -7,4 +7,5 @@ public:
     virtual bool next_spot() = 0;
     virtual cv::Mat look() = 0;
     virtual void drop() = 0;
+    virtual void stop() {}
 };

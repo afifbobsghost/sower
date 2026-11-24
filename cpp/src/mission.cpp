@@ -27,5 +27,6 @@ SpotMap run_mission(Robot& robot, const Classifier& classifier, const Settings& 
         }
     }
 
+    robot.stop();
     return map;
 }

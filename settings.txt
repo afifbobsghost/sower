@@ -11,6 +11,9 @@ hopper 20
 model models/forest.txt
 goodConfidence 0.7
 
+serialPort /dev/ttyACM0
+camera 0
+
 photos photos/test
 cell_m 0.005
 lookHalf_m 0.0255

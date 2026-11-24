@@ -20,13 +20,13 @@ const float STEER_SLEW_DEG_S = 300.0f;
 
 #define ESC_ENABLED 1
 const int ESC_NEUTRAL_US = 1500;
-const int ESC_FWD_US = 1590;
+const int ESC_FWD_US = 1600;
 const int ESC_REV_US = 1400;
 const int ESC_ARM_MS = 2500;
 const int REV_NEUTRAL_MS = 0;
 const int REV_STICKY_MS = 400;
-const float V_RUN_FWD_MPS = 0.30f;
-const float V_RUN_REV_MPS = 0.30f;
+const float V_RUN_FWD_MPS = 0.323f;
+const float V_RUN_REV_MPS = 0.358f;
 const float SPEED_TAU_S = 0.08f;
 
 const int BURST_PERIOD_MS = 450;
@@ -50,7 +50,7 @@ const int DIRECTION_PAUSE_MS = 400;
 const int MOVE_TIMEOUT_MS = 60000;
 
 const int CONTROL_PERIOD_MS = 10;
-const char* VERSION_LINE = "HELLO sower_truck 1";
+const char* VERSION_LINE = "HELLO sower_truck 2";
 
 struct RxChannel {
     int pin;
@@ -177,9 +177,10 @@ uint32_t lastDropMs = 0, gateCloseAt = 0;
 bool gateOpen = false, dropReply = false;
 
 State state = IDLE;
-bool started = false, firstNext = true;
+bool started = false, firstNext = true, goTest = false;
 int cols = 0, rows = 0, spot = 0;
 float spacing_m = 0, rowSpacing_m = 0;
+float idleWheelDeg = 0;
 Segment plan[3];
 int planCount = 0, planIndex = 0;
 double segStart_m = 0;
@@ -275,6 +276,7 @@ void plan_next_spot() {
 void abort_move(const char* why) {
     state = IDLE;
     wantedSpeed = 0;
+    goTest = false;
     Serial.print("ABORT ");
     Serial.println(why);
 }
@@ -282,7 +284,7 @@ void abort_move(const char* why) {
 void mission_step(uint32_t now) {
     if (state == IDLE) {
         wantedSpeed = 0;
-        wantedWheelDeg = 0;
+        wantedWheelDeg = idleWheelDeg;
         return;
     }
 
@@ -304,8 +306,14 @@ void mission_step(uint32_t now) {
                 gyroBias_rad_s = biasSum / biasCount;
             }
             state = IDLE;
-            Serial.print("ARRIVED ");
-            Serial.println(spot);
+            if (goTest) {
+                goTest = false;
+                Serial.print("DONE ");
+                Serial.println((int)(1000.0 * (dist_m - segStart_m)));
+            } else {
+                Serial.print("ARRIVED ");
+                Serial.println(spot);
+            }
         }
         return;
     }
@@ -417,7 +425,30 @@ void handle_line(const char* line) {
     } else if (strcmp(line, "STOP") == 0) {
         state = IDLE;
         wantedSpeed = 0;
+        goTest = false;
+        idleWheelDeg = 0;
         Serial.println("OK");
+    } else if (sscanf(line, "GO %f", &x) == 1) {
+        if (state != IDLE) {
+            Serial.println("ERR busy");
+            return;
+        }
+        if (!autoMode) {
+            Serial.println("ERR manual mode");
+            return;
+        }
+        plan[0] = {SEG_STRAIGHT, x >= 0 ? 1 : -1, fabsf(x) / 1000.0f};
+        planCount = 1;
+        goTest = true;
+        begin_moving(now);
+    } else if (sscanf(line, "STEER %f", &x) == 1) {
+        idleWheelDeg = constrain(x, -DELTA_USE_DEG, DELTA_USE_DEG);
+        Serial.println("OK");
+    } else if (strcmp(line, "GYRO") == 0) {
+        Serial.print("GYRO ");
+        Serial.print(gyroBias_rad_s * 180.0f / (float)M_PI);
+        Serial.print(" ");
+        Serial.println(heading_rad * 180.0f / (float)M_PI);
     } else {
         Serial.println("ERR unknown command");
     }
