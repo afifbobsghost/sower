@@ -1,5 +1,4 @@
 #include "sower/mission.hpp"
-#include <iostream>
 
 using namespace std;
 
@@ -29,7 +28,6 @@ SpotMap run_mission(Robot& robot, const Classifier& classifier, const Settings& 
             pGood = (pGood * settings.photosPerSpot + pMore * settings.extraPhotos) / (settings.photosPerSpot + settings.extraPhotos);
         }
 
-        cout << "spot " << row << " " << col << " p_good " << pGood << endl;
         if (pGood < settings.goodConfidence) {
             map.set(row, col, BAD);
         } else if (seedsLeft > 0) {
