@@ -44,13 +44,14 @@ const float CRUISE_MPS = 0.04f;
 const float ARC_DELTA_DEG = 18.0f;
 const float HOLD_GAIN = 0.6f;
 const float HOLD_MAX_DEG = 6.0f;
+const float ARC_BACK_EARLY_RAD = 0.02f;
 const int SETTLE_MS = 600;
 const int SETTLE_SKIP_MS = 250;
 const int DIRECTION_PAUSE_MS = 400;
 const int MOVE_TIMEOUT_MS = 60000;
 
 const int CONTROL_PERIOD_MS = 10;
-const char* VERSION_LINE = "HELLO sower_truck 2";
+const char* VERSION_LINE = "HELLO sower_truck 3";
 
 struct RxChannel {
     int pin;
@@ -343,7 +344,7 @@ void mission_step(uint32_t now) {
         wantedSpeed = seg.dir * CRUISE_MPS;
         wantedWheelDeg = ARC_DELTA_DEG;
     } else {
-        done = seg.dir * heading_rad <= 0.0f;
+        done = seg.dir * heading_rad <= ARC_BACK_EARLY_RAD;
         wantedSpeed = seg.dir * CRUISE_MPS;
         wantedWheelDeg = -ARC_DELTA_DEG;
     }

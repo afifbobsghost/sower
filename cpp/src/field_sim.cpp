@@ -95,7 +95,7 @@ void Field::write_csv(const string& path) const {
 
 SimRobot::SimRobot(const Settings& settings, const Field& field, const vector<Mat>& goodPhotos,
                    const vector<Mat>& badPhotos, unsigned seed)
-    : s(settings), field(field), good(goodPhotos), bad(badPhotos), random(seed) {
+    : s(settings), field(field), good(goodPhotos), bad(badPhotos), random(seed), noiseRandom(seed) {
     if (good.empty() || bad.empty()) {
         throw runtime_error("the simulator needs photos in " + s.photos + "/good and /bad");
     }
@@ -110,10 +110,39 @@ bool SimRobot::next_spot() {
 }
 
 Mat SimRobot::look() {
-    int row, col;
-    SpotMap::spot_of_visit(visit - 1, s.cols, row, col);
-    const vector<Mat>& photos = field.spot_is_bad(row, col) ? bad : good;
-    return photos[uniform_int_distribution<int>(0, photos.size() - 1)(random)];
+    if (shownVisit != visit) {
+        int row, col;
+        SpotMap::spot_of_visit(visit - 1, s.cols, row, col);
+        const vector<Mat>& photos = field.spot_is_bad(row, col) ? bad : good;
+        photo = photos[uniform_int_distribution<int>(0, photos.size() - 1)(random)];
+        shownVisit = visit;
+    }
+
+    Mat noise(photo.size(), CV_16SC3);
+    Mat wide, noisy;
+    noiseRandom.fill(noise, RNG::NORMAL, 0, s.cameraNoise);
+    photo.convertTo(wide, CV_16SC3);
+    wide += noise;
+    wide.convertTo(noisy, CV_8UC3);
+    return noisy;
+}
+
+RecordingRobot::RecordingRobot(Robot& innerRobot, const Classifier& classifier, Trace& trace)
+    : inner(innerRobot), model(classifier), record(trace) {
+}
+
+bool RecordingRobot::next_spot() {
+    bool more = inner.next_spot();
+    if (more) {
+        record.visits.push_back({});
+    }
+    return more;
+}
+
+Mat RecordingRobot::look() {
+    Mat photo = inner.look();
+    record.visits.back().push_back({photo, model.p_good(photo)});
+    return photo;
 }
 
 vector<Mat> load_photos(const string& folder) {

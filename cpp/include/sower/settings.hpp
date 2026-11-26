@@ -12,11 +12,15 @@ struct Settings {
 
     std::string model = "models/forest.txt";
     double goodConfidence = 0.7;
+    int photosPerSpot = 1;
+    double unsureLow = 0.4;
+    int extraPhotos = 3;
 
     std::string serialPort = "/dev/ttyACM0";
     std::string camera = "0";
 
     std::string photos = "photos/test";
+    double cameraNoise = 4;
     double cell_m = 0.005;
     double lookHalf_m = 0.0255;
     int numObjects = 8;

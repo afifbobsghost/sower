@@ -9,17 +9,27 @@ from sklearn.ensemble import RandomForestClassifier
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from features import features, prepare
 
-def load_photos(folder):
+def add_noise(picture, sigma, rng):
+    return np.clip(picture + rng.normal(0, sigma, picture.shape), 0, 255).astype(np.uint8)
+
+def load_photos(folder, augment=False):
     table, labels, names = [], [], []
+    rng = np.random.default_rng(0)
 
     for kind in ("good", "bad"):
         for path in sorted((Path(folder) / kind).glob("*.*")):
             picture = cv2.imread(str(path))
             if picture is None:
                 continue
-            table.append(features(prepare(picture)))
-            labels.append(kind)
-            names.append(f"{kind}/{path.name}")
+
+            copies = [picture]
+            if augment:
+                copies.append(add_noise(picture, rng.uniform(1, 8), rng))
+
+            for copy in copies:
+                table.append(features(prepare(copy)))
+                labels.append(kind)
+                names.append(f"{kind}/{path.name}")
 
     return np.array(table), np.array(labels), names
 
@@ -43,7 +53,7 @@ def main():
     parser.add_argument("--golden", default="cpp/tests/golden_model.txt", help="numbers the C++ test checks against")
     args = parser.parse_args()
 
-    table, labels, _ = load_photos(Path(args.photos) / "train")
+    table, labels, _ = load_photos(Path(args.photos) / "train", augment=True)
     testTable, testLabels, testNames = load_photos(Path(args.photos) / "test")
     print("train:", {k: int((labels == k).sum()) for k in sorted(set(labels))}, "   test:", {k: int((testLabels == k).sum()) for k in sorted(set(testLabels))})
     testGood = (testLabels == "good")

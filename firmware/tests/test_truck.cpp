@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     }
     printf("DROP -> %s\n", ask("DROP", 1000).c_str());
     printf("worst position error %.1f mm, worst heading error %.1f deg\n", worstPosition * 1000, worstHeading);
-    if (worstPosition > 0.040 || worstHeading > 5.0) {
+    if (worstPosition > 0.030 || worstHeading > 5.0) {
         printf("FAIL: too far off\n");
         failures++;
     }

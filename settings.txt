@@ -10,14 +10,18 @@ hopper 20
 
 model models/forest.txt
 goodConfidence 0.7
+photosPerSpot 1
+unsureLow 0.4
+extraPhotos 3
 
 serialPort /dev/ttyACM0
 camera 0
 
 photos photos/test
+cameraNoise 4
 cell_m 0.005
 lookHalf_m 0.0255
-numObjects 8
+numObjects 6
 minObjSize_m 0.03
 maxObjSize_m 0.06
 occupancyTol_m 0.03

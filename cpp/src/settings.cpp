@@ -62,6 +62,12 @@ Settings load_settings(const string& path) {
             s.model = value;
         } else if (name == "goodConfidence") {
             s.goodConfidence = stod(value);
+        } else if (name == "photosPerSpot") {
+            s.photosPerSpot = stoi(value);
+        } else if (name == "unsureLow") {
+            s.unsureLow = stod(value);
+        } else if (name == "extraPhotos") {
+            s.extraPhotos = stoi(value);
         }
 
         else if (name == "serialPort") {
@@ -72,6 +78,8 @@ Settings load_settings(const string& path) {
 
         else if (name == "photos") {
             s.photos = value;
+        } else if (name == "cameraNoise") {
+            s.cameraNoise = stod(value);
         } else if (name == "cell_m") {
             s.cell_m = stod(value);
         } else if (name == "lookHalf_m") {

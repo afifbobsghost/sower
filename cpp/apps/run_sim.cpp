@@ -1,3 +1,4 @@
+#include <cctype>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -6,12 +7,16 @@
 #include "sower/field_sim.hpp"
 #include "sower/mission.hpp"
 #include "sower/settings.hpp"
+#ifdef SOWER_HAS_SFML
+#include "sower/window.hpp"
+#endif
 
 using namespace std;
 
 int main(int argc, char** argv) {
     string settingsPath = "settings.txt";
-    string renderFolder;
+    string renderFolder, snapshot;
+    int windowSpeed = 0, snapshotSpot = 0;
     vector<unsigned> seeds;
 
     for (int i = 1; i < argc; i++) {
@@ -20,6 +25,15 @@ int main(int argc, char** argv) {
             settingsPath = argv[++i];
         } else if (arg == "--render" && i + 1 < argc) {
             renderFolder = argv[++i];
+        } else if (arg == "--snapshot" && i + 1 < argc) {
+            snapshot = argv[++i];
+        } else if (arg == "--spot" && i + 1 < argc) {
+            snapshotSpot = atoi(argv[++i]);
+        } else if (arg == "--window") {
+            windowSpeed = 1;
+            if (i + 1 < argc && isdigit(argv[i + 1][0])) {
+                windowSpeed = atoi(argv[++i]);
+            }
         } else if (arg == "--seeds") {
             while (i + 1 < argc && argv[i + 1][0] != '-') {
                 seeds.push_back(atoi(argv[++i]));
@@ -39,7 +53,9 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < seeds.size(); i++) {
         Field field(settings, seeds[i]);
         SimRobot robot(settings, field, good, bad, seeds[i]);
-        SpotMap map = run_mission(robot, classifier, settings);
+        Trace trace;
+        RecordingRobot recorder(robot, classifier, trace);
+        SpotMap map = run_mission(recorder, classifier, settings);
         Score score = score_map(field, map);
 
         cout << "field " << seeds[i] << ": " << score.badSpots << " bad spots of " << score.spots << ", planted " << score.planted
@@ -51,6 +67,15 @@ int main(int argc, char** argv) {
             field.write_csv(renderFolder + "/truth_" + to_string(seeds[i]) + ".csv");
             map.save_csv(renderFolder + "/map_" + to_string(seeds[i]) + ".csv");
         }
+
+#ifdef SOWER_HAS_SFML
+        if (windowSpeed > 0) {
+            show_window(field, map, trace, settings, windowSpeed, "", 0);
+        }
+        if (!snapshot.empty()) {
+            show_window(field, map, trace, settings, 1, snapshot + "_" + to_string(seeds[i]), snapshotSpot);
+        }
+#endif
 
         total.spots += score.spots;
         total.goodSpots += score.goodSpots;

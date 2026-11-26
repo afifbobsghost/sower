@@ -21,17 +21,21 @@ The truck always points the same way: row 0 forward, row 1 in reverse, an S-curv
 | `settings.txt` | the numbers the Pi program reads (route, model, threshold) |
 | `firmware/sower_truck/sower_truck.ino` | the truck program (read its header: pins, protocol) |
 | `firmware/tests/` | the `.ino` compiled on a PC against a pretend truck |
+| (window) | the map window has a strip under the map: the camera photo, the 32x32 patch the model judges, p_good of every photo taken, the threshold, and the model's decision beside the truth |
 | `python/` | `train.py` (photos to `models/forest.txt`), `features.py`, `capture_photos.py`, stand-in photo generator |
 | `cpp/` | the Pi program: `classifier`, `spot_map`, `mission`, `field_sim` (simulator), `camera`, `serial_port`, `truck_robot`; apps `run_sim`, `run_truck`; tests |
 
 ## Build and test
 ```
-sudo apt install build-essential cmake libopencv-dev python3-pip
+sudo apt install build-essential cmake libopencv-dev libsfml-dev python3-pip      # libsfml-dev is the same package the labs use
 pip install -r python/requirements.txt --break-system-packages
 python python/make_stand_in_photos.py --out photos      # photos/{train,test}/{good,bad}
 python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt
 cd cpp && mkdir -p build && cd build && cmake .. && make -j4 && ctest --output-on-failure && cd ../..
 cpp/build/run_sim --seeds 12 13 14 --render out         # scores + pictures (make the folder `out` first)
+cpp/build/run_sim --seeds 12 --window                   # watch it in two windows like the lab: p = pause, arrows = step, Esc = next
+cpp/build/run_sim --seeds 12 --window 4                 # 4x speed
+cpp/build/run_sim --seeds 12 --snapshot out/fig --spot 16   # save the windows as pictures after spot 16 (for the report)
 g++ -std=c++17 -O1 -Ifirmware/tests/mock firmware/tests/test_truck.cpp -o /tmp/test_truck && /tmp/test_truck
 ```
 Run everything from this folder (the tests look for `settings.txt`, `models/` and `photos/` here).
@@ -44,6 +48,7 @@ the way the MTE301 lab simulator is built and cites it.
 2. **Serial Monitor** (115200, Newline): `HELLO`, `GYRO`, `STEER 15` / `STEER 0`. Set `STEER_CENTER_US` so `STEER 0` is straight; flip
    `STEER_SIGN` / `GYRO_Z_SIGN` if a direction is wrong (turn the truck left by hand: heading must rise).
 3. **Calibrate speed** on the floor: `GO 1000`, measure the real distance, `V_RUN_new = V_RUN_old * real / virtual`; do the same with `GO -1000`.
+   Also check `ARC_DELTA_DEG` (18 deg) is a steering angle the truck can really hold.
 4. **Photos:** mount the camera over the gate, `python python/capture_photos.py --camera 0 --out photos/train` (good = 1, bad = 2-5);
    collect about 20% separately into `photos/test`. `python python/train.py` prints the threshold table: pick `goodConfidence`.
 5. **Pi program:** `cpp/build/run_truck --settings settings.txt` (add `--camera some.jpg` to test the decision without a camera).

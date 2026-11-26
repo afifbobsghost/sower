@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <opencv2/core.hpp>
+#include "sower/classifier.hpp"
 #include "sower/robot.hpp"
 #include "sower/settings.hpp"
 #include "sower/spot_map.hpp"
@@ -45,7 +46,33 @@ private:
     const std::vector<cv::Mat>& good;
     const std::vector<cv::Mat>& bad;
     std::mt19937 random;
+    cv::RNG noiseRandom;
+    cv::Mat photo;
+    int shownVisit = 0;
     int visit = 0;
+};
+
+struct Look {
+    cv::Mat photo;
+    double pGood;
+};
+
+struct Trace {
+    std::vector<std::vector<Look>> visits;
+};
+
+class RecordingRobot : public Robot {
+public:
+    RecordingRobot(Robot& innerRobot, const Classifier& classifier, Trace& trace);
+    bool next_spot() override;
+    cv::Mat look() override;
+    void drop() override { inner.drop(); }
+    void stop() override { inner.stop(); }
+
+private:
+    Robot& inner;
+    const Classifier& model;
+    Trace& record;
 };
 
 std::vector<cv::Mat> load_photos(const std::string& folder);
