@@ -12,7 +12,7 @@ from features import features, prepare
 def add_noise(picture, sigma, rng):
     return np.clip(picture + rng.normal(0, sigma, picture.shape), 0, 255).astype(np.uint8)
 
-def load_photos(folder, augment=False):
+def load_photos(folder, kinds, augment=False, noise=0.0):
     table, labels, names = [], [], []
     rng = np.random.default_rng(0)
 
@@ -21,6 +21,8 @@ def load_photos(folder, augment=False):
             picture = cv2.imread(str(path))
             if picture is None:
                 continue
+            if noise > 0:
+                picture = add_noise(picture, noise, rng)
 
             copies = [picture]
             if augment:
@@ -28,7 +30,10 @@ def load_photos(folder, augment=False):
 
             for copy in copies:
                 table.append(features(prepare(copy)))
-                labels.append(kind)
+                if kinds:
+                    labels.append(path.name.split("_")[0])
+                else:
+                    labels.append(kind)
                 names.append(f"{kind}/{path.name}")
 
     return np.array(table), np.array(labels), names
@@ -49,17 +54,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--photos", default="photos")
     parser.add_argument("--model", default="models/forest.txt")
+    parser.add_argument("--kinds", action="store_true", help="train on the kinds of bad ground (rock, debris, burnt) from the file names")
     parser.add_argument("--trees", type=int, default=60)
     parser.add_argument("--golden", default="cpp/tests/golden_model.txt", help="numbers the C++ test checks against")
     args = parser.parse_args()
 
-    table, labels, _ = load_photos(Path(args.photos) / "train", augment=True)
-    testTable, testLabels, testNames = load_photos(Path(args.photos) / "test")
+    table, labels, _ = load_photos(Path(args.photos) / "train", args.kinds, augment=True)
+    testTable, testLabels, testNames = load_photos(Path(args.photos) / "test", args.kinds)
     print("train:", {k: int((labels == k).sum()) for k in sorted(set(labels))}, "   test:", {k: int((testLabels == k).sum()) for k in sorted(set(testLabels))})
     testGood = (testLabels == "good")
 
     forest = RandomForestClassifier(n_estimators=args.trees, random_state=0, n_jobs=-1).fit(table, labels)
-    print(forest.feature_importances_)
     Path(args.model).parent.mkdir(parents=True, exist_ok=True)
     save_forest(forest, args.model)
 
@@ -71,6 +76,13 @@ def main():
         calledGood = pGood >= t
         accuracy = (calledGood == testGood).mean()
         print(f"     {t:.1f}          {100 * accuracy:5.1f}%       {100 * calledGood[~testGood].mean():5.1f}%          {100 * (~calledGood[testGood]).mean():5.1f}%")
+
+    kindsOfBad = sorted({n.split("/")[1].split("_")[0] for n in testNames if n.startswith("bad")})
+    if len(set(testLabels)) > 2 or any(k != "bad" for k in kindsOfBad):
+        print("\nBad test photos called good at 0.7, by kind of ground (needs file names like rock_0001.jpg):")
+        for kind in kindsOfBad:
+            rows = [i for i, n in enumerate(testNames) if n.startswith("bad/" + kind + "_")]
+            print(f"  {kind:8s} {len(rows):4d} photos, {100 * (pGood[rows] >= 0.7).mean():4.1f}% called good")
 
     Path(args.golden).parent.mkdir(parents=True, exist_ok=True)
     picks = list(range(0, len(testLabels), max(1, len(testLabels) // 12)))[:12]

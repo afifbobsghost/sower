@@ -21,8 +21,9 @@ The truck always points the same way: row 0 forward, row 1 in reverse, an S-curv
 | `settings.txt` | the numbers the Pi program reads (route, model, threshold) |
 | `firmware/sower_truck/sower_truck.ino` | the truck program (read its header: pins, protocol) |
 | `firmware/tests/` | the `.ino` compiled on a PC against a pretend truck |
+| `out/dashboard.html` | made by `python/make_dashboard.py` from the `run_sim --render out` files: per-field scores, the true ground vs the decisions, a replay of the truck's visits |
 | (window) | the map window has a strip under the map: the camera photo, the 32x32 patch the model judges, p_good of every photo taken, the threshold, and the model's decision beside the truth |
-| `python/` | `train.py` (photos to `models/forest.txt`), `features.py`, `capture_photos.py`, stand-in photo generator |
+| `python/` | `train.py` (photos to `models/forest.txt`), `evaluate.py` (cross-validation, confusion matrix, noise test, feature importance), `features.py`, `capture_photos.py`, stand-in photo generator |
 | `cpp/` | the Pi program: `classifier`, `spot_map`, `mission`, `field_sim` (simulator), `camera`, `serial_port`, `truck_robot`; apps `run_sim`, `run_truck`; tests |
 
 ## Build and test
@@ -30,12 +31,14 @@ The truck always points the same way: row 0 forward, row 1 in reverse, an S-curv
 sudo apt install build-essential cmake libopencv-dev libsfml-dev python3-pip      # libsfml-dev is the same package the labs use
 pip install -r python/requirements.txt --break-system-packages
 python python/make_stand_in_photos.py --out photos      # photos/{train,test}/{good,bad}
-python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt
+python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt  (add --kinds to train on rock/debris/burnt)
 cd cpp && mkdir -p build && cd build && cmake .. && make -j4 && ctest --output-on-failure && cd ../..
+python python/evaluate.py                               # honest accuracy numbers for the report
 cpp/build/run_sim --seeds 12 13 14 --render out         # scores + pictures (make the folder `out` first)
 cpp/build/run_sim --seeds 12 --window                   # watch it in two windows like the lab: p = pause, arrows = step, Esc = next
 cpp/build/run_sim --seeds 12 --window 4                 # 4x speed
 cpp/build/run_sim --seeds 12 --snapshot out/fig --spot 16   # save the windows as pictures after spot 16 (for the report)
+python3 python/make_dashboard.py                       # one web page for the simulator results: out/dashboard.html (open in a browser)
 g++ -std=c++17 -O1 -Ifirmware/tests/mock firmware/tests/test_truck.cpp -o /tmp/test_truck && /tmp/test_truck
 ```
 Run everything from this folder (the tests look for `settings.txt`, `models/` and `photos/` here).

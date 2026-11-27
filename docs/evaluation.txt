@@ -1,0 +1,22 @@
+1. 5-fold cross-validation on 1280 training photos at threshold 0.7: accuracy 99.5% (folds 99.2, 100.0, 99.6, 99.2, 99.2)
+
+2. Test photos (480, never seen in training), threshold 0.7
+                      model: plant   model: skip
+   really good             237              3      (skip = lost planting spot)
+   really bad                2            238      (plant = seed on bad ground)
+   accuracy 99.0%   precision of 'plant' 99.2%   recall of good ground 98.8%
+
+   Same test photos with camera noise added (sigma in grey levels), does the answer survive a noisy camera?
+   noise 2: accuracy 97.5%   seeds on bad ground 0.4%   lost good spots 4.6%
+   noise 4: accuracy 97.3%   seeds on bad ground 0.4%   lost good spots 5.0%
+   noise 8: accuracy 90.6%   seeds on bad ground 0.4%   lost good spots 18.3%
+
+3. Feature importance (share of the forest's decisions, top 8 of 23)
+    27.6%  hue std
+    14.6%  roughness (Laplacian var)
+    11.4%  log(B/G) mean
+     7.2%  hue mean
+     6.6%  roughness / brightness^2
+     4.7%  texture strength
+     3.9%  saturation mean
+     3.6%  log(R/G) std
