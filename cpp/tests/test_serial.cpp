@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <iostream>
 #include <string>
+#include <filesystem>
 #include <thread>
 #include "sower/classifier.hpp"
 #include "sower/mission.hpp"
@@ -73,7 +74,8 @@ int main() {
     thread truck(fake_truck, settings.cols, settings.rows, &drops);
 
     SerialPort port(name);
-    Camera camera("photos/test/good/good_0001.png");
+    string goodPicture = filesystem::directory_iterator("photos/test/good")->path().string();
+    Camera camera(goodPicture);
     TruckRobot robot(settings, port, camera);
     Classifier classifier(settings.model, settings.goodConfidence);
     SpotMap map = run_mission(robot, classifier, settings);
