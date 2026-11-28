@@ -17,12 +17,13 @@ from scipy.ndimage import gaussian_filter
 
 from standin.labels import Label
 
+
 @dataclass
 class Field:
     resolution_m: float
-    origin: tuple
-    labels: np.ndarray
-    traction: np.ndarray
+    origin: tuple                 # world (x, y) of the corner of cell [0, 0]
+    labels: np.ndarray            # int8, shape (rows, cols)
+    traction: np.ndarray          # float32, shape (rows, cols)
 
     @property
     def rows(self) -> int:
@@ -58,10 +59,12 @@ class Field:
         c = min(max(c, 0), self.cols - 1)
         return float(self.traction[r, c])
 
+
 def _smooth_noise(rng, shape, sigma_cells):
     """Random smooth blobs, normalised to mean 0 and std 1."""
     n = gaussian_filter(rng.standard_normal(shape), sigma_cells, mode="reflect")
     return (n - n.mean()) / (n.std() + 1e-9)
+
 
 def _disc(grid, x, y, radius_m, res, value=None, scale=None):
     """Paint (or scale) a filled circle on a grid, using a local window."""
@@ -79,6 +82,7 @@ def _disc(grid, x, y, radius_m, res, value=None, scale=None):
     if scale is not None:
         window[mask] = window[mask] * scale
 
+
 def generate_field(cfg: dict, seed: int = None) -> Field:
     """Build a random field from the config. Same seed -> same field."""
     sim = cfg["sim"]
@@ -89,6 +93,7 @@ def generate_field(cfg: dict, seed: int = None) -> Field:
     rows, cols = int(round(h / res)), int(round(w / res))
     rng = np.random.default_rng(sim["seed"] if seed is None else seed)
 
+    # --- terrain labels -------------------------------------------------
     labels = np.full((rows, cols), Label.VIABLE, np.int8)
 
     crust = _smooth_noise(rng, (rows, cols), fc["crust_scale_m"] / res)
@@ -97,6 +102,9 @@ def generate_field(cfg: dict, seed: int = None) -> Field:
     debris = _smooth_noise(rng, (rows, cols), fc["debris_scale_m"] / res)
     labels[debris > fc["debris_threshold"]] = Label.DEBRIS
 
+    # explicit patches (the physical demo arena: a few deliberately placed patches of material).
+    # Each patch is a union of three overlapping discs. No random numbers are drawn when the
+    # counts are 0, so fields from the default config are unchanged.
     for label, count in ((Label.BURN_CRUST, fc.get("crust_patches", 0)),
                          (Label.DEBRIS, fc.get("debris_patches", 0))):
         for _ in range(count):
@@ -126,6 +134,7 @@ def generate_field(cfg: dict, seed: int = None) -> Field:
     sx, sy, _ = sim["start_pose"]
     _disc(labels, sx, sy, fc["start_clear_radius_m"], res, value=Label.VIABLE)
 
+    # --- traction map ---------------------------------------------------
     traction = sc["mean_traction"] + sc["spatial_variation"] * _smooth_noise(
         rng, (rows, cols), sc["spatial_scale_m"] / res)
     traction = traction.astype(np.float64)

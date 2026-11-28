@@ -24,16 +24,22 @@ import numpy as np
 
 from standin.labels import Label
 
+# BGR base colours
 SOIL = np.array([62, 112, 152], np.float32)
 DEBRIS = np.array([38, 38, 42], np.float32)
 ROCK = np.array([150, 150, 152], np.float32)
 CRUST = np.array([48, 62, 112], np.float32)
 
+
+# --------------------------------------------------------------------------
+# World-anchored value noise (deterministic function of position)
+# --------------------------------------------------------------------------
 def _hash01(ix, iy, seed):
     h = (ix * 374761393 + iy * 668265263 + seed * 1442695041) & 0xFFFFFFFF
     h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
     h = h ^ (h >> 16)
     return (h & 0xFFFFFF) / float(0x1000000)
+
 
 def value_noise(x, y, freq, seed):
     """Smooth noise in [0, 1]. freq = features per metre."""
@@ -46,6 +52,7 @@ def value_noise(x, y, freq, seed):
     n01, n11 = _hash01(x0, y0 + 1, seed), _hash01(x0 + 1, y0 + 1, seed)
     return (n00 * (1 - fx) + n10 * fx) * (1 - fy) + (n01 * (1 - fx) + n11 * fx) * fy
 
+
 def fbm(x, y, freq, octaves, seed):
     total, amp, norm = 0.0, 1.0, 0.0
     for o in range(octaves):
@@ -54,6 +61,8 @@ def fbm(x, y, freq, octaves, seed):
         amp *= 0.5
     return total / norm
 
+
+# --------------------------------------------------------------------------
 def _line_kernel(length_px: float, angle_rad: float):
     n = int(round(length_px))
     if n < 2:
@@ -66,6 +75,7 @@ def _line_kernel(length_px: float, angle_rad: float):
              (int(round(c + dx)), int(round(c + dy))), 1.0, 1)
     return k / k.sum()
 
+
 class Camera:
     def __init__(self, cfg: dict, field, rng: np.random.Generator, seed: int = 0):
         self.c = cfg["sim"]["camera"]
@@ -73,13 +83,14 @@ class Camera:
         self.rng = rng
         self.seed = int(seed) % 100000
         n = self.n = self.c["image_size_px"]
-        u = (np.arange(n) + 0.5) / n * 2 - 1
-        v = 1 - (np.arange(n) + 0.5) / n * 2
+        u = (np.arange(n) + 0.5) / n * 2 - 1          # columns, right = +
+        v = 1 - (np.arange(n) + 0.5) / n * 2          # rows, forward (up) = +
         self.U, self.V = np.meshgrid(u, v)
         self.px_grid_x, self.px_grid_y = np.meshgrid(np.arange(n), np.arange(n))
         az = self.c.get("sun_azimuth_deg")
         self.sun_az = math.radians(az) if az is not None else rng.uniform(0, 2 * math.pi)
 
+    # ---- geometry --------------------------------------------------------
     def _ground_points(self, pitch, roll):
         """Body-frame ground coordinates (gx forward, gy left) seen by each pixel."""
         c = self.c
@@ -114,9 +125,10 @@ class Camera:
         gx, gy = self._ground_points(0.0, 0.0)
         return self._world_and_labels(pose, gx, gy)[2]
 
+    # ---- textures --------------------------------------------------------
     def _texture(self, label, wx, wy):
         s, ov = self.seed, self.c["class_overlap"]
-        sc = self.c.get("texture_scale", 1.0)
+        sc = self.c.get("texture_scale", 1.0)      # >1 when the camera sees a smaller area
         grain = fbm(wx, wy, 70 * sc, 2, s + 1)
         mid = fbm(wx, wy, 9 * sc, 3, s + 2)
         n = self.n
@@ -146,12 +158,14 @@ class Camera:
             img = np.full((n, n, 3), 110.0, np.float32)
         return img.astype(np.float32)
 
+    # ---- main entry point ------------------------------------------------
     def render(self, pose, v_ground=0.0, vibration=0.0, overrides=None):
         """Return (BGR uint8 image, info dict). `overrides` can switch the
         degradations on/off for one call, e.g. {"glare": True, "shadow": False}."""
         c = {**self.c, **(overrides or {})}
         rng, n = self.rng, self.n
 
+        # 1. tilt from vibration, then ground points under every pixel
         if c["vibration"]:
             sig = math.radians(c["tilt_gain_deg"]) * vibration
             pitch, roll = rng.normal(0.0, sig, 2) if sig > 0 else (0.0, 0.0)
@@ -161,6 +175,7 @@ class Camera:
         wx, wy, labels = self._world_and_labels(pose, gx, gy, c)
         sc = c.get("texture_scale", 1.0)
 
+        # 3. texture per class + slowly varying illumination
         img = np.zeros((n, n, 3), np.float32)
         for lab in np.unique(labels):
             mask = labels == lab
@@ -168,12 +183,13 @@ class Camera:
         iv = c["illumination_variation"]
         img *= (1 + iv * (2 * value_noise(wx, wy, 1.2 * sc, self.seed + 31) - 1))[..., None]
 
+        # 4a. rover shadow: hard edged, so it makes false edges
         shadow_frac = 0.0
         if c["shadow"]:
-            az = c.get("sun_azimuth_deg")
+            az = c.get("sun_azimuth_deg")                  # per-call override wins
             sun_az = math.radians(az) if az is not None else self.sun_az
-            rel = sun_az - pose.theta
-            alpha = rel + math.pi
+            rel = sun_az - pose.theta                      # direction of the sun, body frame
+            alpha = rel + math.pi                          # direction the shadow points
             dx, dy = math.cos(alpha), math.sin(alpha)
             length = c["body_height_m"] / math.tan(math.radians(c["sun_elevation_deg"]))
             reach = length + 0.5 * c["body_length_m"]
@@ -185,6 +201,7 @@ class Camera:
             img *= np.where(mask, c["shadow_factor"], 1.0)[..., None]
             shadow_frac = float(mask.mean())
 
+        # 4b. glare: bright washed-out blob plus a small overall gain
         glare = False
         if c["glare"] and rng.random() < c["glare_prob"]:
             glare = True
@@ -194,6 +211,8 @@ class Camera:
             r2 = (self.px_grid_x - cx) ** 2 + (self.px_grid_y - cy) ** 2
             img = img * 1.15 + (amp * np.exp(-r2 / (2 * sigma ** 2)))[..., None]
 
+        # 4c. motion blur: forward speed blurs along the image's vertical axis,
+        #     vibration adds a randomly oriented blur
         m_per_px = c["footprint_m"] / n
         len_speed = abs(v_ground) * c["exposure_s"] / m_per_px if c["motion_blur"] else 0.0
         len_vib = c["vib_blur_px"] * vibration if (c["motion_blur"] and c["vibration"]) else 0.0
@@ -204,6 +223,7 @@ class Camera:
         if k is not None:
             img = cv2.filter2D(img, -1, k, borderType=cv2.BORDER_REFLECT)
 
+        # 5. sensor noise, clip to 8 bit
         if c["sensor_noise_std"] > 0:
             img = img + rng.normal(0.0, c["sensor_noise_std"], img.shape)
         out = np.clip(img, 0, 255).astype(np.uint8)

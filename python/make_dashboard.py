@@ -1,3 +1,5 @@
+# Simulator output to one web page, no server, shows truth, decisions, truck replay
+#usage, cpp/build/run_sim --seeds 12 13 14 --render out, then python3 python/make_dashboard.py, writes out/dashboard.html
 import argparse
 import csv
 import json
@@ -85,6 +87,7 @@ $('play').onclick=()=>{if(timer)return stop();const m=D.fields[cur].spots.length
 tiles();pick(0);
 </script></main></body></html>"""
 
+
 def read_settings(path):
     values = {}
     for line in open(path):
@@ -93,8 +96,10 @@ def read_settings(path):
             values[words[0]] = words[1]
     return values
 
+
 def read_grid(path):
     return [[int(v) for v in row] for row in csv.reader(open(path)) if row]
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -112,7 +117,7 @@ def main():
     firstSpot_y_m = float(settings["firstSpot_y_m"])
     spacing_m = float(settings["spacing_m"])
     rowSpacing_m = float(settings["rowSpacing_m"])
-    mm = 1000.0
+    mm = 1000.0 #page draws in mm
 
     seeds = sorted(int(re.search(r"truth_(\d+)", p.name).group(1)) for p in Path(args.folder).glob("truth_*.csv"))
     if not seeds:
@@ -126,7 +131,7 @@ def main():
         score = dict(spots=0, bad=0, good=0, planted=0, planted_on_bad=0, lost=0, correct=0)
         spots = []
 
-        for visit in range(rows * cols):
+        for visit in range(rows * cols): #same order as spot_of_visit in spot_map.cpp
             row, along = divmod(visit, cols)
             col = along if row % 2 == 0 else cols - 1 - along
             x_m = firstSpot_x_m + col * spacing_m
@@ -137,7 +142,7 @@ def main():
             col1 = int((x_m + lookHalf_m) // cell_m)
             bad = any(0 <= r < len(grid) and 0 <= c < len(grid[0]) and grid[r][c] for r in range(row0, row1 + 1) for c in range(col0, col1 + 1))
 
-            state = states[row][col]
+            state = states[row][col] #0 unseen, 1 good, 2 bad, 3 planted
             calledGood = state in (1, 3)
             wrong = state != 0 and (bad == calledGood)
             score["spots"] += 1
@@ -155,6 +160,7 @@ def main():
     out = Path(args.out or Path(args.folder) / "dashboard.html")
     out.write_text(HTML.replace("__DATA__", json.dumps(data)), encoding="utf-8")
     print(f"wrote {out}  ({len(fields)} fields)  open it in a browser")
+
 
 if __name__ == "__main__":
     main()

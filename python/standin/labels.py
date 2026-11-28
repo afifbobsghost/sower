@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from enum import IntEnum
 
+
 class Label(IntEnum):
     UNKNOWN = 0
     VIABLE = 1
@@ -9,8 +10,9 @@ class Label(IntEnum):
     ROCK_ROOT = 3
     BURN_CRUST = 4
 
+
 @dataclass
 class Pose:
-    x: float
-    y: float
-    theta: float
+    x: float        # m
+    y: float        # m
+    theta: float    # rad

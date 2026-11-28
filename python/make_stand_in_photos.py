@@ -1,3 +1,5 @@
+# Stand-in photos of made-up fields until real photos exist, delete script and standin folder after. Test photos from different fields than training
+#usage, python python/make_stand_in_photos.py --out photos
 import argparse
 import math
 import sys
@@ -8,21 +10,22 @@ import numpy as np
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from features import CROP_PX, PICTURE_PX
-from standin.camera import Camera
-from standin.field import generate_field
-from standin.labels import Label, Pose
+from features import CROP_PX, PICTURE_PX          # noqa: E402
+from standin.camera import Camera                  # noqa: E402
+from standin.field import generate_field           # noqa: E402
+from standin.labels import Label, Pose             # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CONDITIONS = [{}, {"glare": False, "shadow": False}, {"glare": True, "glare_prob": 1.0},
-              {"shadow": True, "force_shadow_visible": True}]
+              {"shadow": True, "force_shadow_visible": True}]       #normal, clean, glare, shadow
+
 
 def make_photos(cfg, field_seed, per_class, rng):
     field = generate_field(cfg, seed=field_seed)
     cam = Camera(cfg, field, np.random.default_rng(int(rng.integers(2 ** 31))), seed=field_seed)
     cam_x = cfg["sim"]["camera"]["camera_x_m"]
     lo = (PICTURE_PX - CROP_PX) // 2
-    photos = {"good": [], "bad": []}
+    photos = {"good": [], "bad": []}               #(image, kind of ground)
     hazard_cells = np.argwhere(field.labels != Label.VIABLE)
     soil_cells = np.argwhere(field.labels == Label.VIABLE)
     for kind, cells in (("good", soil_cells), ("bad", hazard_cells)):
@@ -36,17 +39,18 @@ def make_photos(cfg, field_seed, per_class, rng):
             ov = dict(CONDITIONS[rng.integers(len(CONDITIONS))])
             if ov.pop("force_shadow_visible", False):
                 ov["sun_azimuth_deg"] = math.degrees(theta + math.pi + rng.uniform(-1.0, 1.0))
-            image, info = cam.render(pose, 0.0, rng.uniform(0.0, 0.3), ov)
+            image, info = cam.render(pose, 0.0, rng.uniform(0.0, 0.3), ov)       #truck standing still
             hazard_share = (info["labels"][lo:lo + CROP_PX, lo:lo + CROP_PX] != Label.VIABLE).mean()
             if kind == "good" and hazard_share > 0.0:
-                continue
+                continue                                  #clear photo of good ground only
             if kind == "bad" and hazard_share < 0.02:
-                continue
+                continue                                  #hazard must be under gate
             crop = info["labels"][lo:lo + CROP_PX, lo:lo + CROP_PX]
             names = {Label.DEBRIS: "debris", Label.ROCK_ROOT: "rock", Label.BURN_CRUST: "burnt"}
             hazards = [(int((crop == lab).sum()), name) for lab, name in names.items()]
-            photos[kind].append((image, "good" if kind == "good" else max(hazards)[1]))
+            photos[kind].append((image, "good" if kind == "good" else max(hazards)[1]))     #kind is hazard covering most
     return photos
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -67,6 +71,7 @@ def main():
                     counts[kind] += 1
                     cv2.imwrite(str(Path(args.out) / split / kind / f"{what}_{counts[kind]:04d}.png"), image)
         print(f"{split}: {counts['good']} good, {counts['bad']} bad")
+
 
 if __name__ == "__main__":
     main()
