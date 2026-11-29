@@ -7,11 +7,12 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 add_compile_options(-Wall -Wextra)
 
+# OpenCV: core, imgproc, imgcodecs (and videoio for a real camera). sudo apt install libopencv-dev has everything.
 find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
 if(OpenCV_FOUND)
   set(OPENCV_LIBS ${OpenCV_LIBS})
   set(OPENCV_INCLUDES ${OpenCV_INCLUDE_DIRS})
-else()
+else()                                       # no CMake config installed: look for the libraries directly
   find_path(OPENCV_INCLUDE_DIR opencv2/core.hpp PATH_SUFFIXES opencv4 REQUIRED)
   foreach(m core imgproc imgcodecs)
     find_library(OPENCV_LIB_${m} opencv_${m} REQUIRED)
@@ -37,6 +38,7 @@ target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
 add_executable(run_sim apps/run_sim.cpp)
 target_link_libraries(run_sim sower_core)
 
+# The live simulator windows need SFML (sudo apt install libsfml-dev, the same as the labs). Without it run_sim still works, without --window.
 find_package(SFML 2.5 COMPONENTS graphics window system QUIET)
 if(SFML_FOUND)
   add_library(sower_window src/window.cpp)

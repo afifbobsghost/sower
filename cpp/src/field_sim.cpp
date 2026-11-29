@@ -1,3 +1,4 @@
+/* True field, simulated robot, recorder, score, result picture. This code was inspired by the MTE301 Lab repository, https://github.com/TakShimoda/MTE301_Lab. Citations are made in the report */
 #include "sower/field_sim.hpp"
 #include <cmath>
 #include <filesystem>
@@ -9,25 +10,26 @@
 using namespace std;
 using namespace cv;
 
+//Field, random objects at least occupancyTol_m apart
 Field::Field(const Settings& settings, unsigned seed) : s(settings) {
-    numCols = int(round(s.fieldW_m / s.cell_m));
+    numCols = int(round(s.fieldW_m / s.cell_m)); //field size in cells
     numRows = int(round(s.fieldH_m / s.cell_m));
     cells.assign(numRows * numCols, 0);
 
-    mt19937 random(seed);
+    mt19937 random(seed); //mt19937 is a random number generator, same seed gives same numbers
     int smallest = int(round(s.minObjSize_m / s.cell_m));
     int biggest = int(round(s.maxObjSize_m / s.cell_m));
-    uniform_int_distribution<int> size(smallest, biggest);
+    uniform_int_distribution<int> size(smallest, biggest); //gives random whole numbers from smallest to biggest
 
     int placed = 0;
-    for (int attempt = 0; attempt < 1000 && placed < s.numObjects; attempt++) {
+    for (int attempt = 0; attempt < 1000 && placed < s.numObjects; attempt++) { //gives up after 1000 tries so it cannot loop forever
         Object o;
         o.width = size(random);
         o.height = size(random);
         o.x = uniform_int_distribution<int>(0, numCols - o.width)(random);
         o.y = uniform_int_distribution<int>(0, numRows - o.height)(random);
 
-        if (is_occupied(o)) {
+        if (is_occupied(o)) { //too close, try again
             continue;
         }
         occupy_grid(o);
@@ -36,7 +38,7 @@ Field::Field(const Settings& settings, unsigned seed) : s(settings) {
 }
 
 bool Field::is_occupied(const Object& o) const {
-    int gap = int(ceil(s.occupancyTol_m / s.cell_m));
+    int gap = int(ceil(s.occupancyTol_m / s.cell_m)); //cells of space needed around object
     for (int r = o.y - gap; r < o.y + o.height + gap; r++) {
         for (int c = o.x - gap; c < o.x + o.width + gap; c++) {
             if (r >= 0 && r < numRows && c >= 0 && c < numCols && cells[r * numCols + c] != 0) {
@@ -64,6 +66,7 @@ bool Field::spot_is_bad(int row, int col) const {
     double x, y;
     spot_xy(row, col, x, y);
 
+    //cells inside square model looks at
     int firstRow = int(floor((y - s.lookHalf_m) / s.cell_m));
     int lastRow = int(floor((y + s.lookHalf_m) / s.cell_m));
     int firstCol = int(floor((x - s.lookHalf_m) / s.cell_m));
@@ -93,9 +96,10 @@ void Field::write_csv(const string& path) const {
     }
 }
 
+//SimRobot, moves perfectly, photo from truth
 SimRobot::SimRobot(const Settings& settings, const Field& field, const vector<Mat>& goodPhotos,
                    const vector<Mat>& badPhotos, unsigned seed)
-    : s(settings), field(field), good(goodPhotos), bad(badPhotos), random(seed), noiseRandom(seed) {
+    : s(settings), field(field), good(goodPhotos), bad(badPhotos), random(seed), noiseRandom(seed) { //initializer list, sets members before the constructor body runs
     if (good.empty() || bad.empty()) {
         throw runtime_error("the simulator needs photos in " + s.photos + "/good and /bad");
     }
@@ -110,23 +114,26 @@ bool SimRobot::next_spot() {
 }
 
 Mat SimRobot::look() {
-    if (shownVisit != visit) {
+    if (shownVisit != visit) { //new spot, pick one photo
         int row, col;
         SpotMap::spot_of_visit(visit - 1, s.cols, row, col);
-        const vector<Mat>& photos = field.spot_is_bad(row, col) ? bad : good;
-        photo = photos[uniform_int_distribution<int>(0, photos.size() - 1)(random)];
+        const vector<Mat>& photos = field.spot_is_bad(row, col) ? bad : good; //pick the bad or good list, & means no copy
+        photo = photos[uniform_int_distribution<int>(0, photos.size() - 1)(random)]; //random photo picked once per spot
         shownVisit = visit;
     }
 
+    //noise needs negatives and photo is 0 to 255, so signed 16 bit CV_16SC3 is used
+    //Gaussian noise with mean 0 and cameraNoise as standard deviation
     Mat noise(photo.size(), CV_16SC3);
     Mat wide, noisy;
     noiseRandom.fill(noise, RNG::NORMAL, 0, s.cameraNoise);
     photo.convertTo(wide, CV_16SC3);
     wide += noise;
-    wide.convertTo(noisy, CV_8UC3);
+    wide.convertTo(noisy, CV_8UC3); //also clips to 0 to 255
     return noisy;
 }
 
+//RecordingRobot, copies photos and p_good into trace
 RecordingRobot::RecordingRobot(Robot& innerRobot, const Classifier& classifier, Trace& trace)
     : inner(innerRobot), model(classifier), record(trace) {
 }
@@ -141,13 +148,13 @@ bool RecordingRobot::next_spot() {
 
 Mat RecordingRobot::look() {
     Mat photo = inner.look();
-    record.visits.back().push_back({photo, model.p_good(photo)});
+    record.visits.back().push_back({photo, model.p_good(photo)}); //back() is the current spot, remember photo and what model said
     return photo;
 }
 
-vector<Mat> load_photos(const string& folder) {
+vector<Mat> load_photos(const string& folder) { //every png and jpg in folder
     vector<string> paths;
-    for (const auto& entry : filesystem::directory_iterator(folder)) {
+    for (const auto& entry : filesystem::directory_iterator(folder)) { //loops over every file in the folder
         string ext = entry.path().extension().string();
         if (ext == ".png" || ext == ".jpg" || ext == ".jpeg") {
             paths.push_back(entry.path().string());
@@ -164,13 +171,14 @@ vector<Mat> load_photos(const string& folder) {
     return photos;
 }
 
+//score and result picture
 Score score_map(const Field& field, const SpotMap& map) {
     Score score;
     for (int r = 0; r < map.rows(); r++) {
         for (int c = 0; c < map.cols(); c++) {
             int state = map.get(r, c);
             bool bad = field.spot_is_bad(r, c);
-            bool calledGood = (state == GOOD || state == PLANTED);
+            bool calledGood = (state == GOOD || state == PLANTED); //model said good
 
             score.spots++;
             if (bad) {
@@ -201,7 +209,7 @@ Score score_map(const Field& field, const SpotMap& map) {
 }
 
 void render_result(const Field& field, const SpotMap& map, const Settings& s, const string& pngPath) {
-    const int px = 6;
+    const int px = 6; //pixels per cell
     Mat truth(field.rows() * px, field.cols() * px, CV_8UC3, Scalar(200, 235, 200));
     Mat decided(truth.rows, truth.cols, CV_8UC3, Scalar(235, 235, 235));
 
@@ -221,7 +229,7 @@ void render_result(const Field& field, const SpotMap& map, const Settings& s, co
             int state = map.get(r, c);
             bool bad = field.spot_is_bad(r, c);
 
-            Scalar colour(160, 160, 160);
+            Scalar colour(160, 160, 160); //never visited
             if (state == GOOD) {
                 colour = Scalar(120, 200, 120);
             } else if (state == BAD) {
@@ -230,11 +238,11 @@ void render_result(const Field& field, const SpotMap& map, const Settings& s, co
                 colour = Scalar(0, 130, 0);
             }
             circle(decided, centre, 13, colour, FILLED);
-            circle(truth, centre, 13, bad ? Scalar(60, 60, 220) : Scalar(0, 130, 0), 2);
+            circle(truth, centre, 13, bad ? Scalar(60, 60, 220) : Scalar(0, 130, 0), 2); //truth
 
             bool wrong = (bad && (state == GOOD || state == PLANTED)) || (!bad && state == BAD);
             if (wrong) {
-                circle(truth, centre, 17, Scalar(0, 0, 255), 3);
+                circle(truth, centre, 17, Scalar(0, 0, 255), 3); //model mistake
             }
         }
     }

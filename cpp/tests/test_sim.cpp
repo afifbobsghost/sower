@@ -1,3 +1,4 @@
+/* Whole Pi program on simulator, almost no seeds on bad ground. This code was inspired by the MTE301 Lab repository, https://github.com/TakShimoda/MTE301_Lab. Citations are made in the report */
 #include <iostream>
 #include "sower/classifier.hpp"
 #include "sower/field_sim.hpp"

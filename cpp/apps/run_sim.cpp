@@ -1,3 +1,8 @@
+/* Runs Pi program on simulator for random fields, prints score. This code was inspired by the MTE301 Lab repository, https://github.com/TakShimoda/MTE301_Lab. Citations are made in the report */
+//usage, build/run_sim --settings settings.txt --seeds 12 13 14 [--render folder]
+//--render folder, writes field_<seed>.png, truth_<seed>.csv, map_<seed>.csv
+//--window [speed], watch in two windows, p pauses, arrows step
+//--snapshot prefix and --spot N saves the windows after spot N, the last spot if not given
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
@@ -19,6 +24,7 @@ int main(int argc, char** argv) {
     int windowSpeed = 0, snapshotSpot = 0;
     vector<unsigned> seeds;
 
+    //command line
     for (int i = 1; i < argc; i++) {
         string arg = argv[i];
         if (arg == "--settings" && i + 1 < argc) {
@@ -53,7 +59,7 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < seeds.size(); i++) {
         Field field(settings, seeds[i]);
         SimRobot robot(settings, field, good, bad, seeds[i]);
-        Trace trace;
+        Trace trace; //what model saw, for window
         RecordingRobot recorder(robot, classifier, trace);
         SpotMap map = run_mission(recorder, classifier, settings);
         Score score = score_map(field, map);
@@ -91,7 +97,7 @@ int main(int argc, char** argv) {
          << total.plantedOnBad << ", bad spots called good " << total.badCalledGood << ", good spots called bad "
          << total.goodCalledBad << ", map correct " << 100.0 * total.correct / total.spots << "%\n";
 
-    if (total.plantedOnBad == 0) {
+    if (total.plantedOnBad == 0) { //0 only if no seed on bad ground
         return 0;
     }
     return 1;

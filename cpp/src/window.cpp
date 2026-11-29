@@ -1,3 +1,4 @@
+/* Simulator windows, true field with truck and map with what model saw. This code was inspired by the MTE301 Lab repository, https://github.com/TakShimoda/MTE301_Lab. Citations are made in the report */
 #include "sower/window.hpp"
 #include <SFML/Graphics.hpp>
 #include <cmath>
@@ -11,45 +12,50 @@ using namespace std;
 namespace {
 
 struct Frame {
-    float x, y;
-    int seen;
+    float x, y; //truck position, pixels
+    int seen; //spots decided so far
 };
 
 struct Spot {
-    float x, y;
-    int state;
-    bool bad;
+    float x, y; //position, pixels
+    int state; //map state
+    bool bad; //truth
 };
 
+//one photo at a spot
 struct LookView {
-    shared_ptr<sf::Texture> photo, patch;
+    shared_ptr<sf::Texture> photo, patch; //shared_ptr shares one texture without copying it, a texture is a picture on the graphics card
     double pGood;
 };
 
-const float WINDOW_W = 640;
-const int STRIP_H = 230;
+const float WINDOW_W = 640; //pixels, height follows field shape
+const int STRIP_H = 230; //strip height under map
 
+//everything drawing needs
 struct View {
-    vector<Spot> spots;
-    vector<sf::RectangleShape> objects;
-    vector<vector<LookView>> looks;
+    vector<Spot> spots; //in visit order
+    vector<sf::RectangleShape> objects; //black boxes
+    vector<vector<LookView>> looks; //photos shown to model, per spot
     sf::Font font;
     bool hasFont = false;
-    float half = 0;
+    float half = 0; //half side of model square, pixels
     int width = 0, height = 0;
     Settings s;
 };
 
+//OpenCV picture to SFML texture
 shared_ptr<sf::Texture> to_texture(const cv::Mat& bgr) {
+    //SFML draws textures, OpenCV holds pictures, so copy pixel by pixel
+    //OpenCV stores B G R, SFML wants R G B, so swap
     sf::Image image;
     image.create(bgr.cols, bgr.rows);
     for (int y = 0; y < bgr.rows; y++) {
         for (int x = 0; x < bgr.cols; x++) {
             cv::Vec3b c = bgr.at<cv::Vec3b>(y, x);
-            image.setPixel(x, y, sf::Color(c[2], c[1], c[0]));
+            image.setPixel(x, y, sf::Color(c[2], c[1], c[0])); //c[2] is red, c[0] is blue
         }
     }
-    shared_ptr<sf::Texture> texture = make_shared<sf::Texture>();
+    shared_ptr<sf::Texture> texture = make_shared<sf::Texture>(); //make_shared makes the texture on the heap, freed when the last user is gone
     texture->loadFromImage(image);
     return texture;
 }
@@ -61,12 +67,13 @@ string number(double value) {
     return out.str();
 }
 
+//straight line to next spot, then stand still while it looks
 vector<Frame> make_frames(const vector<Spot>& spots, int stepsPerMove, int dwell) {
     vector<Frame> frames;
     for (size_t i = 0; i < spots.size(); i++) {
         if (i > 0) {
             for (int k = 1; k <= stepsPerMove; k++) {
-                float t = float(k) / stepsPerMove;
+                float t = float(k) / stepsPerMove; //t goes 0 to 1, linear interpolation: start + (end - start) * t
                 float x = spots[i - 1].x + (spots[i].x - spots[i - 1].x) * t;
                 float y = spots[i - 1].y + (spots[i].y - spots[i - 1].y) * t;
                 frames.push_back({x, y, int(i)});
@@ -79,6 +86,7 @@ vector<Frame> make_frames(const vector<Spot>& spots, int stepsPerMove, int dwell
     return frames;
 }
 
+//planted or good is a green circle, bad is a red square so colour is not the only difference
 void draw_decision(sf::RenderWindow& window, const Spot& spot, float size) {
     if (spot.state == BAD) {
         sf::RectangleShape box(sf::Vector2f(1.7f * size, 1.7f * size));
@@ -99,13 +107,15 @@ void draw_decision(sf::RenderWindow& window, const Spot& spot, float size) {
     }
 }
 
+//window to png
 void save_picture(const sf::RenderWindow& window, const string& path) {
     sf::Texture texture;
     texture.create(window.getSize().x, window.getSize().y);
-    texture.update(window);
+    texture.update(window); //copies what the window shows into the texture, then to a png
     texture.copyToImage().saveToFile(path);
 }
 
+//truth window, objects, model squares, red rings on mistakes, truck
 void draw_truth(sf::RenderWindow& window, const View& v, const Frame& f) {
     window.clear(sf::Color::White);
     for (size_t i = 0; i < v.objects.size(); i++) {
@@ -113,7 +123,7 @@ void draw_truth(sf::RenderWindow& window, const View& v, const Frame& f) {
     }
 
     for (size_t i = 0; i < v.spots.size(); i++) {
-        sf::RectangleShape patch(sf::Vector2f(2 * v.half, 2 * v.half));
+        sf::RectangleShape patch(sf::Vector2f(2 * v.half, 2 * v.half)); //ground model judges here
         patch.setOrigin(v.half, v.half);
         patch.setPosition(v.spots[i].x, v.spots[i].y);
         patch.setFillColor(sf::Color::Transparent);
@@ -123,7 +133,7 @@ void draw_truth(sf::RenderWindow& window, const View& v, const Frame& f) {
 
         bool decided = int(i) < f.seen;
         bool wrong = decided && ((v.spots[i].bad && v.spots[i].state != BAD) || (!v.spots[i].bad && v.spots[i].state == BAD));
-        if (wrong) {
+        if (wrong) { //mistake
             sf::CircleShape ring(v.half * 0.75f);
             ring.setOrigin(v.half * 0.75f, v.half * 0.75f);
             ring.setPosition(v.spots[i].x, v.spots[i].y);
@@ -134,7 +144,7 @@ void draw_truth(sf::RenderWindow& window, const View& v, const Frame& f) {
         }
     }
 
-    sf::CircleShape truck(v.half * 0.45f);
+    sf::CircleShape truck(v.half * 0.45f); //truck is blue circle
     truck.setOrigin(v.half * 0.45f, v.half * 0.45f);
     truck.setPosition(f.x, f.y);
     truck.setFillColor(sf::Color::Blue);
@@ -142,6 +152,7 @@ void draw_truth(sf::RenderWindow& window, const View& v, const Frame& f) {
     window.display();
 }
 
+//strip under map, what model saw at last judged spot, returns title text
 string draw_strip(sf::RenderWindow& window, const View& v, const Frame& f) {
     sf::RectangleShape strip(sf::Vector2f(v.width, STRIP_H));
     strip.setPosition(0, v.height);
@@ -156,15 +167,16 @@ string draw_strip(sf::RenderWindow& window, const View& v, const Frame& f) {
     const vector<LookView>& looks = v.looks[spotNumber];
     float top = v.height + 12.f;
 
+    //photo drawn 2x big and the 32 x 32 patch drawn 4x big
     for (int k = 0; k < 2; k++) {
-        sf::Sprite sprite(k == 0 ? *looks[0].photo : *looks[0].patch);
+        sf::Sprite sprite(k == 0 ? *looks[0].photo : *looks[0].patch); //sprite draws a texture, picture first then 32 x 32 patch
         float scale = 128.f / sprite.getTexture()->getSize().x;
         sprite.setScale(scale, scale);
         sprite.setPosition(12.f + k * 140.f, top);
         window.draw(sprite);
     }
 
-    sf::RectangleShape box(sf::Vector2f(64, 64));
+    sf::RectangleShape box(sf::Vector2f(64, 64)); //patch outline
     box.setPosition(12.f + 32, top + 32);
     box.setFillColor(sf::Color::Transparent);
     box.setOutlineColor(sf::Color(255, 220, 0));
@@ -180,8 +192,9 @@ string draw_strip(sf::RenderWindow& window, const View& v, const Frame& f) {
     bool bad = v.spots[spotNumber].bad;
     bool wrong = (plant == bad);
     int retook = int(looks.size()) - v.s.photosPerSpot;
-    size_t bars = min<size_t>(looks.size(), 7);
+    size_t bars = min<size_t>(looks.size(), 7); //first 7 photos get a bar
 
+    //bar per photo, how sure ground is good
     float barX = 296, barW = 300;
     for (size_t i = 0; i < bars; i++) {
         sf::RectangleShape back(sf::Vector2f(barW, 12));
@@ -198,7 +211,7 @@ string draw_strip(sf::RenderWindow& window, const View& v, const Frame& f) {
         window.draw(bar);
     }
 
-    sf::RectangleShape tick(sf::Vector2f(2, 15.f * bars + 2));
+    sf::RectangleShape tick(sf::Vector2f(2, 15.f * bars + 2)); //plant threshold
     tick.setPosition(barX + float(barW * v.s.goodConfidence), top + 102);
     tick.setFillColor(sf::Color::Black);
     window.draw(tick);
@@ -237,12 +250,13 @@ string draw_strip(sf::RenderWindow& window, const View& v, const Frame& f) {
            number(v.s.goodConfidence) + ") -> " + decision + ", ground is " + truth + "  " + verdict;
 }
 
+//map window, decisions so far and strip, returns title
 string draw_map(sf::RenderWindow& window, const View& v, const Frame& f) {
     window.clear(sf::Color(235, 235, 235));
     for (size_t i = 0; i < v.spots.size(); i++) {
         if (int(i) < f.seen) {
             draw_decision(window, v.spots[i], v.half * 0.4f);
-        } else {
+        } else { //not visited, grey dot
             sf::CircleShape unseen(3);
             unseen.setOrigin(3, 3);
             unseen.setPosition(v.spots[i].x, v.spots[i].y);
@@ -255,7 +269,8 @@ string draw_map(sf::RenderWindow& window, const View& v, const Frame& f) {
     return headline;
 }
 
-}
+} //end of helpers
+
 
 void show_window(const Field& field, const SpotMap& map, const Trace& trace, const Settings& s, int speed, const string& snapshotPrefix,
                  int snapshotSpot) {
@@ -266,6 +281,7 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
     v.height = int(s.fieldH_m * pxPerM);
     v.half = float(s.lookHalf_m * pxPerM);
 
+    //spots in visit order
     for (int visit = 0; visit < s.rows * s.cols; visit++) {
         int row, col;
         double x, y;
@@ -274,6 +290,7 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
         v.spots.push_back({float(x * pxPerM), float(y * pxPerM), map.get(row, col), field.spot_is_bad(row, col)});
     }
 
+    //black boxes are the objects
     float cell = float(s.cell_m * pxPerM);
     for (int r = 0; r < field.rows(); r++) {
         for (int c = 0; c < field.cols(); c++) {
@@ -287,6 +304,7 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
         }
     }
 
+    //photos shown to model
     v.looks.resize(trace.visits.size());
     for (size_t i = 0; i < trace.visits.size(); i++) {
         for (size_t k = 0; k < trace.visits[i].size(); k++) {
@@ -295,23 +313,25 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
         }
     }
 
+    //text needs font file, bars work without
     const char* fontFiles[] = {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf",
                                "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/mnt/c/Windows/Fonts/arial.ttf"};
     for (int i = 0; i < 4; i++) {
         v.hasFont = v.hasFont || v.font.loadFromFile(fontFiles[i]);
     }
 
-    sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+    //two windows side by side
+    sf::VideoMode desktop = sf::VideoMode::getDesktopMode(); //screen size, used to put the two windows side by side
     int top = int(desktop.height / 2) - v.height / 2;
     sf::RenderWindow truth(sf::VideoMode(v.width, v.height), "MTE301 S.O.W.E.R. ground truth", sf::Style::Titlebar | sf::Style::Close);
     sf::RenderWindow mapped(sf::VideoMode(v.width, v.height + STRIP_H), "S.O.W.E.R. map built by the truck", sf::Style::Titlebar | sf::Style::Close);
     truth.setPosition(sf::Vector2i(int(desktop.width / 2) - v.width - 5, top));
     mapped.setPosition(sf::Vector2i(int(desktop.width / 2) + 5, top));
-    truth.setFramerateLimit(60 * speed);
+    truth.setFramerateLimit(60 * speed); //frames per second, higher speed means faster replay
 
     vector<Frame> frames = make_frames(v.spots, 45, 30);
     size_t frame = 0;
-    if (!snapshotPrefix.empty()) {
+    if (!snapshotPrefix.empty()) { //start at last frame of wanted spot
         int wanted = int(v.spots.size());
         if (snapshotSpot > 0) {
             wanted = snapshotSpot;
@@ -327,10 +347,11 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
     int shownSeen = -1;
 
     while (truth.isOpen() && mapped.isOpen()) {
+        //keys and closing
         sf::RenderWindow* both[2] = {&truth, &mapped};
         for (int w = 0; w < 2; w++) {
             sf::Event event;
-            while (both[w]->pollEvent(event)) {
+            while (both[w]->pollEvent(event)) { //pollEvent gets key presses and clicks the user made, one at a time
                 bool key = event.type == sf::Event::KeyPressed;
                 if (event.type == sf::Event::Closed || (key && event.key.code == sf::Keyboard::Escape)) {
                     truth.close();
@@ -353,6 +374,7 @@ void show_window(const Field& field, const SpotMap& map, const Trace& trace, con
         draw_truth(truth, v, f);
         string headline = draw_map(mapped, v, f);
 
+        //update titles only when spot changes
         if (shownSeen != f.seen) {
             shownSeen = f.seen;
             if (headline.empty()) {
