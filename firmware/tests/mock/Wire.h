@@ -1,7 +1,8 @@
+/* Pretend I2C bus with pretend MPU-6050 */
 #pragma once
 #include <cstdint>
 
-extern double mockGyroRaw;
+extern double mockGyroRaw; //pretend gyro, raw counts
 
 struct WireMock {
     uint8_t reg = 0;

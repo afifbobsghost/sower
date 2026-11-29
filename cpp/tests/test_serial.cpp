@@ -1,3 +1,4 @@
+/* Pi side of text protocol without truck, fake truck on pseudo-terminal */
 #include <pty.h>
 #include <unistd.h>
 #include <iostream>
@@ -20,6 +21,7 @@ void reply(const string& text) {
     }
 }
 
+//answers like sower_truck.ino
 void fake_truck(int cols, int rows, int* drops) {
     string buffer;
     int spot = 0;
@@ -40,7 +42,7 @@ void fake_truck(int cols, int rows, int* drops) {
 
         if (command == "HELLO") {
             reply("HELLO sower_truck 3");
-        } else if (command.rfind("START", 0) == 0) {
+        } else if (command.rfind("START", 0) == 0) { //starts with START
             reply("OK");
         } else if (command == "NEXT") {
             if (first) {
@@ -65,21 +67,21 @@ void fake_truck(int cols, int rows, int* drops) {
 int main() {
     int slaveFd;
     char name[64];
-    openpty(&masterFd, &slaveFd, name, nullptr, nullptr);
+    openpty(&masterFd, &slaveFd, name, nullptr, nullptr); //pseudo-terminal is a fake serial port pair, SerialPort opens one end by name and the fake truck reads the other end through masterFd
 
     Settings settings = load_settings("settings.txt");
     settings.cols = 3;
     settings.rows = 2;
     int drops = 0;
-    thread truck(fake_truck, settings.cols, settings.rows, &drops);
+    thread truck(fake_truck, settings.cols, settings.rows, &drops); //thread runs fake_truck at the same time as the mission, so both sides can talk
 
     SerialPort port(name);
-    string goodPicture = filesystem::directory_iterator("photos/test/good")->path().string();
-    Camera camera(goodPicture);
+    string goodPicture = filesystem::directory_iterator("photos/test/good")->path().string(); //first good test photo
+    Camera camera(goodPicture); //same picture every time
     TruckRobot robot(settings, port, camera);
     Classifier classifier(settings.model, settings.goodConfidence);
     SpotMap map = run_mission(robot, classifier, settings);
-    truck.join();
+    truck.join(); //wait for the fake truck thread to finish
 
     bool ok = map.count(PLANTED) == 6 && drops == 6 && map.count(UNSEEN) == 0;
     cout << "planted " << map.count(PLANTED) << " of 6, DROP commands received " << drops << "\n";

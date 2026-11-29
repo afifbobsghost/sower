@@ -1,3 +1,5 @@
+/* Runs sower_truck.ino on PC against imperfect pretend truck, checks stops at right spots */
+//usage, g++ -std=c++17 -O1 -Imock test_truck.cpp -o test_truck && ./test_truck [speedError centreDeg lockScale]
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -12,11 +14,13 @@ WireMock Wire;
 
 #include "../sower_truck/sower_truck.ino"
 
-double truckX = 0, truckY = 0, truckHeading = 0, truckSpeed = 0;
-double fwdSpeed = 0.300, revSpeed = 0.335;
-double centreDeg = 0.3, lockScale = 0.98;
+//pretend truck
+double truckX = 0, truckY = 0, truckHeading = 0, truckSpeed = 0; //metres, radians
+double fwdSpeed = 0.300, revSpeed = 0.335; //set in main from speed error
+double centreDeg = 0.3, lockScale = 0.98; //steering centre error, share of lock that happens
 const double TAU = 0.10, BIAS_DEG_S = 0.8;
 
+//one ms of pretend truck
 void plant_step() {
     const double dt = 0.001;
     int escPulse = mockPulseUs[PIN_ESC];
@@ -34,7 +38,7 @@ void plant_step() {
     truckY += truckSpeed * sin(truckHeading) * dt;
 
     double yawDegPerS = truckSpeed * tan(delta) / 0.186 * 180.0 / M_PI;
-    mockGyroRaw = -(yawDegPerS + BIAS_DEG_S) * 65.5;
+    mockGyroRaw = -(yawDegPerS + BIAS_DEG_S) * 65.5; //firmware multiplies this by GYRO_Z_SIGN which is -1
 }
 
 void run_ms(int milliseconds) {
@@ -45,6 +49,7 @@ void run_ms(int milliseconds) {
     }
 }
 
+//send command, run until line comes back
 std::string ask(const std::string& command, int maxMs) {
     Serial.out.clear();
     Serial.in = command + "\n";
@@ -55,7 +60,7 @@ std::string ask(const std::string& command, int maxMs) {
 }
 
 int main(int argc, char** argv) {
-    double speedError = argc > 1 ? atof(argv[1]) : 0.03;
+    double speedError = argc > 1 ? atof(argv[1]) : 0.03; //0.03 means 3% slower than V_RUN
     fwdSpeed = V_RUN_FWD_MPS * (1 - speedError);
     revSpeed = V_RUN_REV_MPS * (1 - speedError);
     if (argc > 2) {
@@ -67,14 +72,14 @@ int main(int argc, char** argv) {
     printf("speed error %.0f%%, steering centre error %.1f deg, lock %.0f%%\n", speedError * 100, centreDeg, lockScale * 100);
 
     setup();
-    run_ms(3000);
+    run_ms(3000); //ESC arming time
     printf("%s\n", ask("HELLO", 100).c_str());
 
     int failures = 0;
     const int routeCols = 7, routeRows = 4;
     const double spacing = 0.06, rowSpacing = 0.06;
     printf("%s\n", ask("START 7 4 60 60", 100).c_str());
-    std::string reply = ask("NEXT", 5000);
+    std::string reply = ask("NEXT", 5000); //first NEXT stays on spot 0
     printf("spot 0: %s\n", reply.c_str());
 
     double worstPosition = 0, worstHeading = 0;

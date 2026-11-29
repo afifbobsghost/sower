@@ -1,3 +1,5 @@
+/* Pi in the real truck, picture at each stop, decide, drop seed on good ground */
+//usage, build/run_truck --settings settings.txt [--camera 0 or picture.jpg] [--port /dev/ttyACM0] [--out map.csv]
 #include <iostream>
 #include <string>
 #include "sower/camera.hpp"
