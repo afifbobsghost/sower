@@ -10,6 +10,10 @@ enum SpotState {
 };
 
 class SpotMap {
+private:
+    int numRows, numCols;
+    std::vector<int> cells;
+
 public:
     SpotMap(int rows, int cols);
     void set(int row, int col, int state);
@@ -21,8 +25,4 @@ public:
     void print() const;
 
     static void spot_of_visit(int visit, int cols, int& row, int& col);
-
-private:
-    int numRows, numCols;
-    std::vector<int> cells;
 };
