@@ -1,3 +1,4 @@
+/* Route order and counting of spot map */
 #include <iostream>
 #include "sower/spot_map.hpp"
 

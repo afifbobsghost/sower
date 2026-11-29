@@ -1,3 +1,4 @@
+/* Map of spots and visit order */
 #include "sower/spot_map.hpp"
 #include <fstream>
 #include <iostream>
@@ -31,9 +32,9 @@ void SpotMap::save_csv(const string& path) const {
         for (int c = 0; c < numCols; c++) {
             file << get(r, c);
             if (c + 1 < numCols) {
-                file << ",";
+                file << ","; //comma between numbers
             } else {
-                file << "\n";
+                file << "\n"; //new line at end of row
             }
         }
     }
@@ -51,10 +52,10 @@ void SpotMap::print() const {
 
 void SpotMap::spot_of_visit(int visit, int cols, int& row, int& col) {
     row = visit / cols;
-    int along = visit % cols;
+    int along = visit % cols; //how far along row
     if (row % 2 == 0) {
-        col = along;
+        col = along; //even rows left to right
     } else {
-        col = cols - 1 - along;
+        col = cols - 1 - along; //odd rows right to left
     }
 }

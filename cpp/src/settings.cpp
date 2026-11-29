@@ -1,9 +1,11 @@
+/* Reads settings.txt, name and value per line, # is comment */
 #include "sower/settings.hpp"
 #include <fstream>
 #include <stdexcept>
 
 using namespace std;
 
+//cuts the spaces, tabs and line endings off both ends of a word
 static string trim(const string& text) {
     size_t first = text.find_first_not_of(" \t\r\n");
     if (first == string::npos) {
@@ -25,19 +27,20 @@ Settings load_settings(const string& path) {
     while (getline(file, line)) {
         int hashtag = line.find("#");
         if (hashtag >= 0) {
-            line = line.substr(0, hashtag);
+            line = line.substr(0, hashtag); //removing comments from input
         }
 
         line = trim(line);
-        size_t spacePos = line.find_first_of(" \t");
+        size_t spacePos = line.find_first_of(" \t"); //find where the space is
 
-        if (spacePos == string::npos) {
+        if (spacePos == string::npos) { //no space means line has 1 word or no words
             continue;
         }
 
         string name = line.substr(0, spacePos);
         string value = trim(line.substr(spacePos + 1));
 
+        //route
         if (name == "cols") {
             s.cols = stoi(value);
         } else if (name == "rows") {
@@ -58,6 +61,7 @@ Settings load_settings(const string& path) {
             s.hopper = stoi(value);
         }
 
+        //model
         else if (name == "model") {
             s.model = value;
         } else if (name == "goodConfidence") {
@@ -70,12 +74,14 @@ Settings load_settings(const string& path) {
             s.extraPhotos = stoi(value);
         }
 
+        //truck
         else if (name == "serialPort") {
             s.serialPort = value;
         } else if (name == "camera") {
             s.camera = value;
         }
 
+        //simulator
         else if (name == "photos") {
             s.photos = value;
         } else if (name == "cameraNoise") {
@@ -94,6 +100,7 @@ Settings load_settings(const string& path) {
             s.occupancyTol_m = stod(value);
         }
 
+        //error handling
         else {
             throw runtime_error("unknown setting '" + name + "' in " + path);
         }

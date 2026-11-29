@@ -1,27 +1,34 @@
-cols 7
-rows 4
-firstSpot_x_m 0.06
+# S.O.W.E.R. settings, read by the C++ programs (one "name value" per line, # starts a comment).
+# The truck's own numbers (speeds, steering, calibration) are at the top of firmware/sower_truck/sower_truck.ino.
+
+#route: a grid of spots, planted row by row (forward, then reverse, then forward ...)
+cols 7                       # spots per row
+rows 4                       # number of rows
+firstSpot_x_m 0.06           # where the first spot is, from the field's corner
 firstSpot_y_m 0.06
-spacing_m 0.06
-rowSpacing_m 0.06
-fieldW_m 0.5
+spacing_m 0.06               # distance between spots along a row
+rowSpacing_m 0.06            # distance between rows
+fieldW_m 0.5                 # size of the planting area
 fieldH_m 0.3
-hopper 20
+hopper 20                    # seeds the truck carries
 
+#model
 model models/forest.txt
-goodConfidence 0.7
-photosPerSpot 1
-unsureLow 0.4
-extraPhotos 3
+goodConfidence 0.7           # plant only if the model is at least this sure the ground is good (see the table printed by train.py)
+photosPerSpot 1              # photos taken at every spot (the truck is standing still), p_good is averaged
+unsureLow 0.4                # if the average lands between this and goodConfidence the spot is doubtful ...
+extraPhotos 3                # ... so take this many more photos and average all of them (0 = never retake)
 
+#truck
 serialPort /dev/ttyACM0
-camera 0
+camera 0                     # webcam number, or the name of a picture file for testing without a camera
 
+#simulator (follows the MTE301 lab simulator, cited in the report)
 photos photos/test
-cameraNoise 4
-cell_m 0.005
-lookHalf_m 0.0255
-numObjects 6
-minObjSize_m 0.03
+cameraNoise 4                # a repeated look at the same spot is the same photo plus this much camera noise (grey levels)
+cell_m 0.005                 # size of one cell of the field grid
+lookHalf_m 0.0255            # the model judges the ground within this distance of the gate (half of 5.1 cm)
+numObjects 6                 # rocks, debris, burnt patches placed in the field
+minObjSize_m 0.03            # smallest and largest side of an object
 maxObjSize_m 0.06
-occupancyTol_m 0.03
+occupancyTol_m 0.03          # objects keep at least this distance from each other

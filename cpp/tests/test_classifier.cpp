@@ -1,3 +1,4 @@
+/* C++ features and p_good must match Python that trained the forest, numbers in golden_model.txt */
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -36,6 +37,7 @@ int main() {
             return 1;
         }
 
+        //23 features
         vector<double> f = Classifier::features(Classifier::prepare(picture));
         for (int i = 0; i < 23; i++) {
             double scale = max(1.0, fabs(pythonF[i]));
@@ -49,6 +51,7 @@ int main() {
             }
         }
 
+        //p_good
         double p = classifier.p_good(picture);
         if (fabs(p - pythonP) > worstP) {
             worstP = fabs(p - pythonP);
