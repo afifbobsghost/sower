@@ -8,6 +8,10 @@ using namespace std;
 
 int main() {
     Settings settings = load_settings("settings.txt");
+    settings.cols = 7; //test always uses the 7x4 grid, so the recorded numbers stay valid when settings.txt has the 3 row real run
+    settings.rows = 4;
+    settings.fieldW_m = 0.5; //and the same field size
+    settings.fieldH_m = 0.3;
     Classifier classifier(settings.model, settings.goodConfidence);
     vector<cv::Mat> good = load_photos(settings.photos + "/good");
     vector<cv::Mat> bad = load_photos(settings.photos + "/bad");

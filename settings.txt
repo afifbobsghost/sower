@@ -3,13 +3,13 @@
 
 #route: a grid of spots, planted row by row (forward, then reverse, then forward ...)
 cols 7                       # spots per row
-rows 4                       # number of rows
+rows 3                       # number of rows
 firstSpot_x_m 0.06           # where the first spot is, from the field's corner
 firstSpot_y_m 0.06
 spacing_m 0.06               # distance between spots along a row
 rowSpacing_m 0.06            # distance between rows
-fieldW_m 0.5                 # size of the planting area
-fieldH_m 0.3
+fieldW_m 0.6                 # size of the planting area
+fieldH_m 0.47
 hopper 20                    # seeds the truck carries
 
 #model
@@ -23,12 +23,12 @@ extraPhotos 3                # ... so take this many more photos and average all
 serialPort /dev/ttyACM0
 camera 0                     # webcam number, or the name of a picture file for testing without a camera
 #motor tuning sent to the truck (values found on the real truck on 30 Nov 2026 on a rock arena, recalibrate for another surface or load) at the start, 0 or missing keeps what is in the firmware, find the values with SET in the truck console
-escFwdUs 0                      # motor pulse for forward, 1520 to 1800 (higher pushes harder)
-escRevUs 0                      # motor pulse for reverse, 1200 to 1480
-burstOnMs 0                    # shortest push of the motor in ms (the truck moves in pushes and rests at low speed)
-burstPeriodMs 0                # one push and one rest in ms
+escFwdUs 1690                   # motor pulse for forward, 1520 to 1800 (higher pushes harder)
+escRevUs 1310                   # motor pulse for reverse, 1200 to 1480
+burstOnMs 100                  # shortest push of the motor in ms (the truck moves in pushes and rests at low speed)
+burstPeriodMs 350              # one push and one rest in ms
 cruiseMps 0                  # speed between spots, m/s
-distScale 0                     # real distance / the distance the truck thinks it moved (from GO 300)
+distScale 0.55                  # real distance / the distance the truck thinks it moved (from GO 300)
 steerCenterUs 0              # steering pulse for wheels straight, 1300 to 1700 (1500 is the middle)
 
 #simulator (follows the MTE301 lab simulator, cited in the report)
