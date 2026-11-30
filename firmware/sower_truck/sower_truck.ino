@@ -46,7 +46,7 @@
 //
 //modes, radio switch on CH3
 //  MANUAL is switch low or no radio signal, the sticks drive the truck and the Pi is ignored, also the safe state
-//  AUTO is switch high, the Pi commands drive the truck
+//  AUTO is switch high, the Pi commands drive the truck, with IGNORE_RC_MODE 1 the switch is skipped and it is always AUTO
 #include <Arduino.h>
 #include <Wire.h>
 
@@ -55,6 +55,7 @@ const int PIN_ESC = 3, PIN_STEER = 4, PIN_GATE = 5;
 const int PIN_SDA = 6, PIN_SCL = 7;
 const int PIN_RX_STEER = 20, PIN_RX_THR = 10, PIN_RX_MODE = 21; //radio receiver CH1, CH2, CH3 through dividers
 #define REQUIRE_RC_FOR_AUTO 0 //1 AUTO only with live radio switch, use on truck, 0 no radio and Pi always in control, desk tests with NO motors
+#define IGNORE_RC_MODE 1 //1 radio mode switch is ignored and Pi is always in control, stray radio pulses caused ABORT manual, power switch is the only stop
 const int RX_AUTO_US = 1700; //CH3 above this is AUTO
 const int RX_TIMEOUT_MS = 100; //no pulse this long means radio lost, MANUAL and neutral
 const int RX_DEADBAND_US = 25; //throttle within this of 1500 is neutral
@@ -105,7 +106,7 @@ const float ARC_BACK_EARLY_RAD = 0.02f; //end 2nd arc early, wheels need time to
 const int SETTLE_MS = 600; //stand still after move, gyro bias is measured in the last part
 const int SETTLE_SKIP_MS = 250; //wait after rolling stops before measuring
 const int DIRECTION_PAUSE_MS = 400; //stand still before changing direction
-const int MOVE_TIMEOUT_MS = 60000; //longer move is aborted
+const int MOVE_TIMEOUT_MS = 180000; //longer move is aborted
 
 //you should not need to edit below
 const int CONTROL_PERIOD_MS = 10;
@@ -623,6 +624,9 @@ void control_step() {
     if (!modeFresh) {
         wantAuto = true;
     }
+#endif
+#if IGNORE_RC_MODE
+    wantAuto = true;
 #endif
     if (wantAuto != autoMode) {
         autoMode = wantAuto;
