@@ -59,7 +59,8 @@ Run everything from this folder (the tests look for `settings.txt`, `models/` an
    Switch the radio to AUTO. Flip it back to MANUAL at any time to take over.
 
 ## Honest limits
-- The firmware has not run on the real truck; the PC harness checks the logic only.
-- The stand-in photos are easy. Real accuracy is unknown until real photos are used for training and testing.
-- Positions are estimated by time and the gyro (no encoders): without calibration the stops drift (`docs/results.md`, section 4).
-- The route needs about 0.4 m of free space at the end of every row for the S-curve.
+- Real truck, 30 Nov 2026: the frist row (7 spots) ran with correct plant and skip decisions. The S-curve row change did not complete (loose gyro connector, stray radio pulses). The full multi-row mission has run only in the simulator.
+- Photos are from one arena, one camera and one lighting; the test set has 40 good and 102 bad photos, so the 95% recall of good ground is uncertain by about 7 points.
+- Distance is open loop (time and pushes, no wheel sensor) and changes with the surface and load: 60 mm steps measured 60 to 75 mm on the rock arena.
+- The route needs about 0.4 m of free floor at the end of every row for the S-curve (it may be outside the arena).
+- `IGNORE_RC_MODE 1` in the firmware makes the Pi always in control (the radio switch is ignored); the power switch is the only emergency stop.

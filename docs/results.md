@@ -1,3 +1,24 @@
+# Results
+
+**Update, 30 Nov 2026: the model numbers below are from the real photos (709 taken with the truck's camera, 567 train, 142 test).**
+
+| | stand-in photos | real photos |
+|---|---|---|
+| test photos | 480 | 142 (40 good, 102 bad) |
+| accuracy at 0.7 | 99.0% | 98.6% |
+| seeds on bad ground | 0.8% | 0.0% |
+| good spots lost | 1.2% | 5.0% |
+| 5-fold cross-validation | 99.5% | 95.2% |
+| simulator, 40 fields: map correct | 96.25% | 96.4% (608 planted, 0 on bad ground, 40 lost) |
+
+Real photos, threshold table (`python python/train.py`): 0.3: 96.5% / 4.9% bad called good / 0.0% lost; 0.5: 100.0% / 0 / 0; 0.6: 99.3% / 0 / 2.5%; **0.7: 98.6% / 0 / 5.0%**; 0.9: 97.9% / 0 / 7.5%.
+Camera noise 2, 4, 8 on the real test photos: no change (98.6%, 0% bad called good, 5% lost). Top features: roughness/brightness^2 (18.8%), roughness (14.4%), texture strength (13.1%), log(B/G) std (10.8%).
+Photos per spot (60 fields, 1680 spots): all four options planted 880, 0 on bad ground, 48 lost, 97.1% correct, so the retake band has no measurable effect on real photos.
+
+**Real truck:** the first row (7 spots) ran with correct plant and skip decisions. The row change did not complete. See the report, section Tests on the real truck. Values found: ESC 1690/1310 us, pushes of about 100 to 150 ms, distance scale 0.55, 60 mm steps measured 60 to 75 mm.
+
+The sections below are the original stand-in results, kept for comparison.
+
 # Results (all measured on this project's tests; stand-in photos until real photos exist)
 
 ## 1. The model (python/train.py), on 480 test photos from fields it never saw
