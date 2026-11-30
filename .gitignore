@@ -3,7 +3,6 @@ build/
 __pycache__/
 *.pyc
 .venv/
-photos/
 map.csv
 *.o
 out/
