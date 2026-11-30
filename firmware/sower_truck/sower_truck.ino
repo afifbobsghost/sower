@@ -9,7 +9,8 @@
 //   STOP                                                 OK
 //   GO <mm>      drive straight, + forward, - back      DONE <virtual mm>    to calibrate, see below
 //   STEER <deg>  hold the wheels at this angle           OK                   to check the steering, STEER 0 lets go
-//   GYRO         gyro bias and heading                   GYRO <bias deg/s> <heading deg>
+//   GYRO         gyro bias and heading                   GYRO <bias deg/s> <heading deg> imu_ok or imu_missing
+//   IMU          look for the gyro again, show reading   IMU found at 0x68 or IMU missing
 //anything else gets ERR <why>, test by hand in the Arduino Serial Monitor with Newline set
 //
 //route, spots are visited in rows, row 0 forward, row 1 in reverse, row 2 forward and so on, truck always points the same way
@@ -160,7 +161,7 @@ void gate_us(int us) {
 //gyro MPU-6050 with raw registers
 //MPU-6050 gyro talks over I2C which is two wires, SDA data and SCL clock, shared by devices
 //every device has an address, 0x68 here, and registers we read and write by number
-const uint8_t MPU = 0x68; //address of the gyro
+uint8_t MPU = 0x68; //0x68 when the AD0 pin is low, 0x69 when it is high, mpu_init tries both
 bool imuOk = false;
 
 void mpu_write(uint8_t reg, uint8_t value) {
@@ -173,8 +174,13 @@ void mpu_write(uint8_t reg, uint8_t value) {
 bool mpu_init() {
     Wire.begin(PIN_SDA, PIN_SCL);
     Wire.setClock(400000);
-    Wire.beginTransmission(MPU);
-    if (Wire.endTransmission() != 0) { //0 means the gyro answered
+    bool found = false;
+    for (uint8_t address = 0x68; address <= 0x69 && !found; address++) { //try both addresses
+        MPU = address;
+        Wire.beginTransmission(MPU);
+        found = (Wire.endTransmission() == 0); //0 means something answered
+    }
+    if (!found) {
         return false;
     }
     mpu_write(0x6B, 0x01); //register 0x6B wakes the chip because it starts asleep and uses its gyro clock
@@ -536,7 +542,19 @@ void handle_line(const char* line) {
         Serial.print("GYRO ");
         Serial.print(gyroBias_rad_s * 180.0f / (float)M_PI);
         Serial.print(" ");
-        Serial.println(heading_rad * 180.0f / (float)M_PI);
+        Serial.print(heading_rad * 180.0f / (float)M_PI);
+        Serial.println(imuOk ? " imu_ok" : " imu_missing"); //imu_missing means the gyro was not found, heading will not move
+    } else if (strcmp(line, "IMU") == 0) { //look for the gyro again and show a raw reading
+        imuOk = mpu_init();
+        float rate = 0;
+        bool readOk = imuOk && mpu_read_gyro_z(rate);
+        Serial.print(imuOk ? "IMU found at 0x" : "IMU missing, check wires 3V3 GND SDA(D4) SCL(D5)");
+        if (imuOk) {
+            Serial.print(MPU == 0x68 ? "68" : "69");
+            Serial.print(readOk ? " turn rate deg/s " : " read failed ");
+            Serial.print(rate * 180.0f / (float)M_PI);
+        }
+        Serial.println(" ");
     } else {
         Serial.println("ERR unknown command");
     }
@@ -544,7 +562,13 @@ void handle_line(const char* line) {
 
 //control loop every 10 ms, mission to ESC and steering
 void control_step() {
-    const float dt = CONTROL_PERIOD_MS / 1000.0f; //10 ms step
+    static uint32_t lastUs = 0;
+    const uint32_t nowUs = micros();
+    float dt = (nowUs - lastUs) / 1000000.0f; //real time since last step, loop can run late so it is not always 10 ms
+    lastUs = nowUs;
+    if (dt <= 0.0f || dt > 0.1f) { //first step or a long stall so use the normal 10 ms
+        dt = CONTROL_PERIOD_MS / 1000.0f;
+    }
     const uint32_t now = millis();
 
     float rate;
