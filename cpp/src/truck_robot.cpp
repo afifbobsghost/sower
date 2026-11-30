@@ -12,6 +12,18 @@ TruckRobot::TruckRobot(const Settings& settings, SerialPort& serialPort, Camera&
         throw runtime_error("the truck did not answer HELLO (got: " + reply + ")");
     }
 
+    //settings for the truck's motor, only the ones that are not 0
+    const pair<string, double> tuning[] = {{"FWD", s.escFwdUs}, {"REV", s.escRevUs}, {"ON", s.burstOnMs}, {"PERIOD", s.burstPeriodMs},
+                                           {"CRUISE", s.cruiseMps}, {"SCALE", s.distScale}, {"CENTER", s.steerCenterUs}};
+    for (const auto& setting : tuning) {
+        if (setting.second != 0) {
+            reply = ask("SET " + setting.first + " " + to_string(setting.second), 2000);
+            if (reply != "OK") {
+                throw runtime_error("the truck refused SET " + setting.first + ": " + reply);
+            }
+        }
+    }
+
     int spacing_mm = int(s.spacing_m * 1000 + 0.5); //+0.5 rounds to nearest, truck uses whole mm
     int rowSpacing_mm = int(s.rowSpacing_m * 1000 + 0.5);
     reply = ask("START " + to_string(s.cols) + " " + to_string(s.rows) + " " + to_string(spacing_mm) + " " + to_string(rowSpacing_mm), 4000);

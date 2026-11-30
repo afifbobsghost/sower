@@ -22,6 +22,14 @@ extraPhotos 3                # ... so take this many more photos and average all
 #truck
 serialPort /dev/ttyACM0
 camera 0                     # webcam number, or the name of a picture file for testing without a camera
+#motor tuning sent to the truck (values found on the real truck on 30 Nov 2026 on a rock arena, recalibrate for another surface or load) at the start, 0 or missing keeps what is in the firmware, find the values with SET in the truck console
+escFwdUs 0                      # motor pulse for forward, 1520 to 1800 (higher pushes harder)
+escRevUs 0                      # motor pulse for reverse, 1200 to 1480
+burstOnMs 0                    # shortest push of the motor in ms (the truck moves in pushes and rests at low speed)
+burstPeriodMs 0                # one push and one rest in ms
+cruiseMps 0                  # speed between spots, m/s
+distScale 0                     # real distance / the distance the truck thinks it moved (from GO 300)
+steerCenterUs 0              # steering pulse for wheels straight, 1300 to 1700 (1500 is the middle)
 
 #simulator (follows the MTE301 lab simulator, cited in the report)
 photos photos/test

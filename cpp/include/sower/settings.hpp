@@ -23,6 +23,11 @@ struct Settings {
     //truck
     std::string serialPort = "/dev/ttyACM0";
     std::string camera = "0"; //webcam number, or the name of a picture file
+    int escFwdUs = 0, escRevUs = 0; //motor pulse widths, 0 keeps what the truck has
+    int burstOnMs = 0, burstPeriodMs = 0; //length of one push and of push plus rest, 0 keeps what the truck has
+    double cruiseMps = 0; //speed between spots, 0 keeps what the truck has
+    double distScale = 0; //real distance / the truck's own distance, 0 keeps what the truck has
+    int steerCenterUs = 0; //steering pulse for wheels straight, 0 keeps what the truck has
 
     //simulator
     std::string photos = "photos/test";

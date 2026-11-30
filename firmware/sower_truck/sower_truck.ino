@@ -9,6 +9,7 @@
 //   STOP                                                 OK
 //   GO <mm>      drive straight, + forward, - back      DONE <virtual mm>    to calibrate, see below
 //   STEER <deg>  hold the wheels at this angle           OK                   to check the steering, STEER 0 lets go
+//   SET <name> <value>  names FWD REV ON PERIOD CRUISE SCALE CENTER   OK     lost at power off, put them in settings.txt
 //   GYRO         gyro bias and heading                   GYRO <bias deg/s> <heading deg> imu_ok or imu_missing
 //   IMU          look for the gyro again, show reading   IMU found at 0x68 or IMU missing
 //anything else gets ERR <why>, test by hand in the Arduino Serial Monitor with Newline set
@@ -20,7 +21,9 @@
 //where it is, there are no wheel sensors so distance is virtual, it is the speed the ESC was running times the time, speed is calibrated with V_RUN_*
 //direction comes from the gyro MPU-6050, after every move the truck stands still and the gyro bias is measured so drift cannot build up
 //
-//calibrate on the ground with room to drive, send GO 1000, measure the real distance in mm, then V_RUN_new = V_RUN_old * real / virtual
+//calibrate on the ground with room to drive, send GO 1000, measure the real distance in mm, then SET SCALE <real / virtual>
+//if the truck only twitches make the pushes longer first, SET ON 200 and SET PERIOD 1600, try SET FWD 1620 if it still barely moves
+//old way is V_RUN_new = V_RUN_old * real / virtual, only good for continuous driving
 //do it for forward and reverse with GO -1000, flip STEER_SIGN or GYRO_Z_SIGN if the truck steers or the gyro reads the wrong way
 //send GYRO then turn the truck left by hand, the heading must go up
 //
@@ -62,7 +65,7 @@ const float DELTA_FULL_DEG = 25.0f; //steering lock at full servo travel, from 9
 const float DELTA_USE_DEG = 21.0f; //never ask for more
 
 //steering servo, calibrate on bench with wheels off ground
-const int STEER_CENTER_US = 1500; //pulse for wheels straight
+const int STEER_CENTER_US = 1500; //pulse for wheels straight, SET CENTER changes it while running
 const int STEER_LOCK_US = 400; //us from centre to full lock
 const float STEER_SIGN = 1.0f; //+1 longer pulse steers left, flip if wrong way
 const float STEER_SLEW_DEG_S = 300.0f; //max wheel angle rate
@@ -287,6 +290,12 @@ void start_drop() {
 }
 
 //which way to drive ESC now, makes burst pattern for slow speeds
+//can be changed while running with the SET command, start at the values above
+int escFwdUs = ESC_FWD_US, escRevUs = ESC_REV_US;
+int burstOnMs = BURST_MIN_ON_MS, burstPeriodMs = BURST_PERIOD_MS;
+float cruiseMps = CRUISE_MPS;
+int steerCenterUs = STEER_CENTER_US; //straight ahead pulse, can be changed with SET CENTER
+float distScale = 1.0f; //real distance / virtual distance, fixes the virtual distance for the real truck
 
 //ESC cannot go slower than ESC_FWD_US reliably, so for slow speeds it pulses on and off
 //duty = wanted speed / full speed, on for that share of each BURST_PERIOD_MS, so the average speed is right
@@ -303,11 +312,11 @@ int burst_direction(uint32_t now, float speed) {
         return dir;
     }
 
-    float onMs = duty * BURST_PERIOD_MS;
-    if (onMs < BURST_MIN_ON_MS) {
-        onMs = BURST_MIN_ON_MS;
+    float onMs = duty * burstPeriodMs;
+    if (onMs < burstOnMs) {
+        onMs = burstOnMs;
     }
-    uint32_t t = (now - burstStart) % BURST_PERIOD_MS; //time inside the current burst cycle, % wraps around
+    uint32_t t = (now - burstStart) % burstPeriodMs; //time inside the current burst cycle, % wraps around
     return (t < (uint32_t)onMs) ? dir : 0;
 }
 
@@ -426,18 +435,18 @@ void mission_step(uint32_t now) {
 
     if (seg.kind == SEG_STRAIGHT) {
         float progress = (float)(dist_m - segStart_m) * seg.dir;
-        float coast = fabsf(speedEst) * SPEED_TAU_S; //truck keeps rolling after ESC goes neutral, stop early by that distance
+        float coast = fabsf(speedEst) * SPEED_TAU_S * distScale; //truck keeps rolling after ESC goes neutral, stop early by that distance
         done = progress + coast >= seg.amount;
-        wantedSpeed = seg.dir * CRUISE_MPS;
+        wantedSpeed = seg.dir * cruiseMps;
         float delta = -HOLD_GAIN * heading_rad * 180.0f / (float)M_PI * seg.dir; //proportional control, steer against the heading error, bigger error means bigger steering
         wantedWheelDeg = constrain(delta, -HOLD_MAX_DEG, HOLD_MAX_DEG); //constrain clamps to the range
     } else if (seg.kind == SEG_ARC_OUT) {
         done = seg.dir * heading_rad >= seg.amount;
-        wantedSpeed = seg.dir * CRUISE_MPS;
+        wantedSpeed = seg.dir * cruiseMps;
         wantedWheelDeg = ARC_DELTA_DEG;
     } else { //SEG_ARC_BACK
         done = seg.dir * heading_rad <= ARC_BACK_EARLY_RAD;
-        wantedSpeed = seg.dir * CRUISE_MPS;
+        wantedSpeed = seg.dir * cruiseMps;
         wantedWheelDeg = -ARC_DELTA_DEG;
     }
 
@@ -516,6 +525,35 @@ void handle_line(const char* line) {
         if (!dropReply) {
             Serial.println("ERR gate busy");
         }
+    } else if (strncmp(line, "SET ", 4) == 0) { //SET name value, change a setting without flashing
+        char name[12];
+        if (state != IDLE) {
+            Serial.println("ERR busy");
+            return;
+        }
+        if (sscanf(line, "SET %11s %f", name, &x) != 2) {
+            Serial.println("ERR bad SET");
+            return;
+        }
+        if (strcmp(name, "FWD") == 0 && x >= 1520 && x <= 1800) {
+            escFwdUs = (int)x;
+        } else if (strcmp(name, "REV") == 0 && x >= 1200 && x <= 1480) {
+            escRevUs = (int)x;
+        } else if (strcmp(name, "ON") == 0 && x >= 20 && x <= 1000) {
+            burstOnMs = (int)x; //shortest push of the motor
+        } else if (strcmp(name, "PERIOD") == 0 && x >= 100 && x <= 5000) {
+            burstPeriodMs = (int)x; //one push and one rest
+        } else if (strcmp(name, "CRUISE") == 0 && x >= 0.01f && x <= 0.5f) {
+            cruiseMps = x;
+        } else if (strcmp(name, "CENTER") == 0 && x >= 1300 && x <= 1700) {
+            steerCenterUs = (int)x; //wheels straight, 1500 is the middle
+        } else if (strcmp(name, "SCALE") == 0 && x >= 0.05f && x <= 20.0f) {
+            distScale = x;
+        } else {
+            Serial.println("ERR unknown or out of range");
+            return;
+        }
+        Serial.println("OK");
     } else if (strcmp(line, "STOP") == 0) {
         state = IDLE;
         wantedSpeed = 0;
@@ -616,9 +654,9 @@ void control_step() {
         dir = apply_reverse_rule(burst_direction(now, wantedSpeed), now);
         escOut = ESC_NEUTRAL_US;
         if (dir > 0) {
-            escOut = ESC_FWD_US;
+            escOut = escFwdUs;
         } else if (dir < 0) {
-            escOut = ESC_REV_US;
+            escOut = escRevUs;
         }
     } else { //MANUAL, copy stick, neutral if radio lost or ESC not armed
         escOut = ESC_NEUTRAL_US;
@@ -652,21 +690,21 @@ void control_step() {
         target = -V_RUN_REV_MPS;
     }
     speedEst += (target - speedEst) * (dt / SPEED_TAU_S); //first order lag, speed moves toward target a share each step, SPEED_TAU_S is how slow
-    dist_m += speedEst * dt;
+    dist_m += speedEst * dt * distScale; //distScale from calibration
 
     //steering
     if (autoMode) {
         float delta = constrain(wantedWheelDeg, -DELTA_USE_DEG, DELTA_USE_DEG);
         float step = STEER_SLEW_DEG_S * dt;
         wheelDeg += constrain(delta - wheelDeg, -step, step); //slew limit, wheels move at most step per control step so servo does not jump
-        pulse_us(PIN_STEER, CH_STEER, STEER_CENTER_US + (int)(STEER_SIGN * wheelDeg / DELTA_FULL_DEG * STEER_LOCK_US));
+        pulse_us(PIN_STEER, CH_STEER, steerCenterUs + (int)(STEER_SIGN * wheelDeg / DELTA_FULL_DEG * STEER_LOCK_US));
     } else { //MANUAL, copy stick, centre if radio lost
-        int us = STEER_CENTER_US;
+        int us = steerCenterUs;
         if (rx_fresh(rxSteer, now)) {
-            us = constrain(rx_us(rxSteer), STEER_CENTER_US - STEER_LOCK_US - 100, STEER_CENTER_US + STEER_LOCK_US + 100);
+            us = constrain(rx_us(rxSteer), steerCenterUs - STEER_LOCK_US - 100, steerCenterUs + STEER_LOCK_US + 100);
         }
         pulse_us(PIN_STEER, CH_STEER, us);
-        wheelDeg = (us - STEER_CENTER_US) * DELTA_FULL_DEG / (STEER_SIGN * STEER_LOCK_US); //so AUTO starts from here
+        wheelDeg = (us - steerCenterUs) * DELTA_FULL_DEG / (STEER_SIGN * STEER_LOCK_US); //so AUTO starts from here
     }
 }
 
@@ -677,7 +715,7 @@ void setup() {
     PWM_ATTACH(PIN_STEER, CH_STEER, 50, 14);
     PWM_ATTACH(PIN_GATE, CH_GATE, 50, 14);
     pulse_us(PIN_ESC, CH_ESC, ESC_NEUTRAL_US); //neutral first
-    pulse_us(PIN_STEER, CH_STEER, STEER_CENTER_US);
+    pulse_us(PIN_STEER, CH_STEER, steerCenterUs);
     gate_us(GATE_CLOSED_US);
 
     pinMode(PIN_RX_STEER, INPUT);

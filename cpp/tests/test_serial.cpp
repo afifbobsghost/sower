@@ -42,7 +42,7 @@ void fake_truck(int cols, int rows, int* drops) {
 
         if (command == "HELLO") {
             reply("HELLO sower_truck 3");
-        } else if (command.rfind("START", 0) == 0) { //starts with START
+        } else if (command.rfind("START", 0) == 0 || command.rfind("SET ", 0) == 0) { //starts with START or SET
             reply("OK");
         } else if (command == "NEXT") {
             if (first) {

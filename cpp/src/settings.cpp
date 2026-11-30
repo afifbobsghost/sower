@@ -79,6 +79,20 @@ Settings load_settings(const string& path) {
             s.serialPort = value;
         } else if (name == "camera") {
             s.camera = value;
+        } else if (name == "escFwdUs") {
+            s.escFwdUs = stoi(value);
+        } else if (name == "escRevUs") {
+            s.escRevUs = stoi(value);
+        } else if (name == "burstOnMs") {
+            s.burstOnMs = stoi(value);
+        } else if (name == "burstPeriodMs") {
+            s.burstPeriodMs = stoi(value);
+        } else if (name == "cruiseMps") {
+            s.cruiseMps = stod(value);
+        } else if (name == "distScale") {
+            s.distScale = stod(value);
+        } else if (name == "steerCenterUs") {
+            s.steerCenterUs = stoi(value);
         }
 
         //simulator
