@@ -30,22 +30,46 @@ from bad. It is built the way the MTE301 lab simulator is built and cites it.
 | `out/dashboard.html` | made by `python/make_dashboard.py` from the `run_sim --render out` files: per-field scores, the true ground vs the decisions, a replay of the truck's visits |
 | `docs/results.md` | the numbers for the report |
 
-## Build and test on any Linux (or WSL2) computer
+## Build and test (Linux or WSL2)
+
+Run every command from the project folder (the one with `settings.txt`).
+
+**1. Install**
 ```
-sudo apt install build-essential cmake libopencv-dev libsfml-dev python3-pip      # libsfml-dev is the same package the labs use
+sudo apt install build-essential cmake libopencv-dev libsfml-dev python3-pip
 pip install -r python/requirements.txt --break-system-packages
-python python/make_stand_in_photos.py --out photos      # only if photos/ is missing
-python python/train.py                                  # writes models/forest.txt and cpp/tests/golden_model.txt  (add --kinds to train on rock/debris/burnt)
-cd cpp && mkdir -p build && cd build && cmake .. && make -j4 && ctest --output-on-failure && cd ../..
-python python/evaluate.py                               # honest accuracy numbers for the report
-cpp/build/run_sim --seeds 12 13 14 --render out         # scores + pictures (make the folder `out` first)
-cpp/build/run_sim --seeds 12 --window                   # watch it in two windows like the lab: p = pause, arrows = step, Esc = next
-cpp/build/run_sim --seeds 12 --window 4                 # 4x speed
-cpp/build/run_sim --seeds 12 --snapshot out/fig --spot 16   # save the windows as pictures after spot 16 (for the report)
-python3 python/make_dashboard.py                       # one web page for the simulator results: out/dashboard.html (open in a browser)
+```
+
+**2. Build and run the tests** (4 tests, about 30 seconds)
+```
+cmake -S cpp -B cpp/build
+cmake --build cpp/build -j
+cd cpp/build && ctest --output-on-failure && cd ../..
+```
+All 4 tests should pass: `test_spot_map`, `test_classifier` (C++ matches the Python model), `test_sim` and `test_serial`.
+
+**3. Run the simulator**
+```
+cpp/build/run_sim --seeds 116                   # one field, prints the score
+cpp/build/run_sim --seeds 100 101 102 103       # several fields
+cpp/build/run_sim --seeds 116 --window          # watch it, p = pause, arrows = step, Esc = close
+mkdir -p out
+cpp/build/run_sim --seeds 12 --snapshot out/fig # save the windows as pictures
+```
+`--window` needs SFML 2 or 3. CMake prints `SFML found, run_sim --window is on` when it is available.
+
+**4. Train and evaluate the model** (optional, `models/forest.txt` is already trained)
+```
+python3 python/train.py       # a few minutes, prints nothing until the end
+python3 python/evaluate.py    # cross-validation, confusion matrix, noise test, feature importance
+```
+
+**5. Test the truck program on a PC**
+```
 g++ -std=c++17 -O1 -Ifirmware/tests/mock firmware/tests/test_truck.cpp -o /tmp/test_truck && /tmp/test_truck
 ```
-Run everything from this folder (the tests look for `settings.txt`, `models/` and `photos/` here).
+
+**Expected result:** `run_sim --seeds 116` plants 19 of 21 spots with none on bad ground, and the map is 100% correct.
 
 ## On the truck
 1. **Flash** `sower_truck.ino` (board XIAO_ESP32C3, USB CDC On Boot enabled). Wheels OFF the ground for every first test.
