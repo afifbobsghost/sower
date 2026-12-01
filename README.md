@@ -59,7 +59,7 @@ Run everything from this folder (the tests look for `settings.txt`, `models/` an
    Switch the radio to AUTO. Flip it back to MANUAL at any time to take over.
 
 ## Honest limits
-- Real truck, 30 Nov 2026: the frist row (7 spots) ran with correct plant and skip decisions. The S-curve row change did not complete (loose gyro connector, stray radio pulses). The full multi-row mission has run only in the simulator.
+- Real truck, 30 Nov 2026: the first row (7 spots) ran with correct plant and skip decisions. The S-curve row change did not complete (loose gyro connector, stray radio pulses). The full multi-row mission has run only in the simulator.
 - Photos are from one arena, one camera and one lighting; the test set has 40 good and 102 bad photos, so the 95% recall of good ground is uncertain by about 7 points.
 - Distance is open loop (time and pushes, no wheel sensor) and changes with the surface and load: 60 mm steps measured 60 to 75 mm on the rock arena.
 - The route needs about 0.4 m of free floor at the end of every row for the S-curve (it may be outside the arena).
