@@ -38,13 +38,33 @@ target_link_libraries(sower_core PUBLIC ${OPENCV_LIBS})
 add_executable(run_sim apps/run_sim.cpp)
 target_link_libraries(run_sim sower_core)
 
-# The live simulator windows need SFML (sudo apt install libsfml-dev, the same as the labs). Without it run_sim still works, without --window.
-find_package(SFML 2.5 COMPONENTS graphics window system QUIET)
+# The live simulator windows need SFML (sudo apt install libsfml-dev, the same as the labs, SFML 2 and 3 both work). Without it run_sim still works, without --window.
+find_package(SFML 3 COMPONENTS Graphics Window System QUIET) #SFML 3 names its libraries SFML::Graphics
 if(SFML_FOUND)
+  set(SOWER_SFML_LIBS SFML::Graphics SFML::Window SFML::System)
+else()
+  find_package(SFML 2.5 COMPONENTS graphics window system QUIET) #SFML 2 names them sfml-graphics
+  set(SOWER_SFML_LIBS sfml-graphics sfml-window sfml-system)
+endif()
+if(NOT SFML_FOUND) #config file missing, look for the libraries by hand
+  find_path(SFML_INC SFML/Graphics.hpp)
+  find_library(SFML_GFX sfml-graphics)
+  find_library(SFML_WIN sfml-window)
+  find_library(SFML_SYS sfml-system)
+  if(SFML_INC AND SFML_GFX AND SFML_WIN AND SFML_SYS)
+    set(SFML_FOUND TRUE)
+    set(SOWER_SFML_LIBS ${SFML_GFX} ${SFML_WIN} ${SFML_SYS})
+    include_directories(${SFML_INC})
+  endif()
+endif()
+if(SFML_FOUND)
+  message(STATUS "SFML found, run_sim --window is on")
   add_library(sower_window src/window.cpp)
-  target_link_libraries(sower_window PUBLIC sower_core sfml-graphics sfml-window sfml-system)
+  target_link_libraries(sower_window PUBLIC sower_core ${SOWER_SFML_LIBS})
   target_link_libraries(run_sim sower_window)
   target_compile_definitions(run_sim PRIVATE SOWER_HAS_SFML)
+else()
+  message(STATUS "SFML not found, run_sim --window is off")
 endif()
 
 if(OPENCV_VIDEOIO_LIB)

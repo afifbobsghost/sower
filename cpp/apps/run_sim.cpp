@@ -82,6 +82,11 @@ int main(int argc, char** argv) {
             show_window(field, map, trace, settings, 1, snapshot + "_" + to_string(seeds[i]), snapshotSpot);
         }
 #endif
+#ifndef SOWER_HAS_SFML
+        if (windowSpeed > 0 || !snapshot.empty()) {
+            cerr << "no window, built without SFML, run sudo apt install libsfml-dev then rebuild" << endl; //was silent before
+        }
+#endif
 
         total.spots += score.spots;
         total.goodSpots += score.goodSpots;
