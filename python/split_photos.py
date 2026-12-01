@@ -1,6 +1,6 @@
 # Splits the raw photo folders into photos/train and photos/test, the last 20% of each kind (by photo number) goes to test
 #usage, python python/split_photos.py --raw photos_raw --out photos
-#raw folders are viable for good ground, rock, debris, crust, files are named like rock_0001.jpg in the order they were taken
+#raw folders are viable for good ground, rock, debris, crust and ice, files are named like rock_0001.jpg in the order they were taken
 import argparse
 import shutil
 from pathlib import Path
@@ -11,7 +11,7 @@ parser.add_argument("--out", default="photos")
 parser.add_argument("--testShare", type=float, default=0.2)
 args = parser.parse_args()
 
-for kind in ("viable", "rock", "debris", "crust"):
+for kind in ("viable", "rock", "debris", "crust", "ice"):
     folder = Path(args.raw) / kind
     if not folder.exists():
         continue
